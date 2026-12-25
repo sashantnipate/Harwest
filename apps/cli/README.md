@@ -1,5 +1,7 @@
 # @harwest/cli
 
+`src/index.ts` starts the CLI and `src/cli.ts` routes arguments. Add command handlers under `src/commands/` following the command path, such as `create/agent.ts` for `harwest create agent`. Keep filesystem operations in `src/project/`, terminal rendering in `src/ui/`, and top-level error handling in `src/errors/`. Run `bun test apps/cli/tests` from the workspace root.
+
 Run these from the workspace root with Bun. On Windows PowerShell use bun.cmd if needed.
 
 ```sh

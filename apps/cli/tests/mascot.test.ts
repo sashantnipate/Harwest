@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { harwestSprite } from "./sprite";
+import { harwestSprite } from "../src/ui/sprite";
 
 test("full sprite centers HARWEST below the artwork without white backing", () => {
   const sprite = harwestSprite();
