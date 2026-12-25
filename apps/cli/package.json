@@ -1,0 +1,16 @@
+{
+  "name": "@harwest/cli",
+  "module": "./src/index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "typecheck": "bun check"
+  },
+  "exports": "./src/index.ts",
+  "bin": {
+    "harwest": "./src/index.ts"
+  },
+  "dependencies": {
+    "@harwest/server": "workspace:*"
+  }
+}
