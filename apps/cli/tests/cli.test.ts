@@ -132,3 +132,29 @@ test("prompt accepts a custom name or ./ and preserves file collisions", async (
     await rm(cwd, { recursive: true, force: true });
   }
 }, 30_000);
+
+test("only a JSON flag before the terminator changes error output", () => {
+  const plain = run(import.meta.dir, "list", "--", "--json");
+  expect(plain.err).toStartWith("Usage: harwest list");
+  const malformed = run(import.meta.dir, "list", "--project", "--", "--json");
+  expect(malformed.err).toStartWith("Usage: harwest list");
+  const json = run(import.meta.dir, "list", "--json", "--", "--json");
+  expect(JSON.parse(json.err).error).toStartWith("Usage: harwest list");
+}, 30_000);
+
+test("all follow-up commands quote the project as a literal", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "harwest-cli-"));
+  const project = "demo $HOME";
+  try {
+    for (const result of [
+      run(cwd, "init", project),
+      run(cwd, "list", "agents", "--project", project),
+      run(cwd, "create", "agent", "helper", "--project", project),
+    ]) {
+      expect(result.code).toBe(0);
+      expect(result.out).toContain("--project 'demo $HOME'");
+    }
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}, 30_000);

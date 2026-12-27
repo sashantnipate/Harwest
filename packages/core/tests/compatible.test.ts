@@ -103,3 +103,31 @@ for (const failure of ["timeout", "blank"]) {
     },
   );
 }
+
+test("compatible endpoints cannot claim built-in Google credentials", async () => {
+  const restore = setTestEnv({
+    GEMINI_BASE_URL: "https://other.example/v1",
+    GEMINI_API_KEY: "google-only",
+    GOOGLE_GENERATIVE_AI_BASE_URL: "https://other.example/v1",
+    GOOGLE_GENERATIVE_AI_API_KEY: "google-alias",
+  });
+  const original = globalThis.fetch;
+  let calls = 0;
+  try {
+    globalThis.fetch = Object.assign(async () => {
+      calls++;
+      return chatReply(agent.model);
+    }, original);
+    for (const provider of ["gemini", "google-generative.ai"]) {
+      const list = await discoverModels(provider, fetch, { cacheDir: false });
+      expect(list.issue).toContain("reserved");
+      await expect(runAgent({ ...agent, provider }, "Hello")).rejects.toThrow(
+        "reserved",
+      );
+    }
+    expect(calls).toBe(0);
+  } finally {
+    globalThis.fetch = original;
+    restore();
+  }
+});

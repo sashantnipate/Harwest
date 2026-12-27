@@ -1,5 +1,5 @@
 import { HarwestError } from "@harwest/core";
-import { parseArgs } from "node:util";
+import { parseOptions } from "./options";
 import { listWorkspaceAgents } from "./commands/list";
 import { runWorkspaceAgent } from "./commands/run";
 import { version } from "../package.json";
@@ -95,24 +95,6 @@ export async function runCli(argv: string[]) {
   }
 }
 
-function parseOptions(args: string[], usage: string) {
-  try {
-    return parseArgs({
-      args,
-      allowPositionals: true,
-      options: {
-        json: { type: "boolean", default: false },
-        project: { type: "string" },
-        provider: { type: "string" },
-        instructions: { type: "string" },
-        model: { type: "string" },
-      },
-    });
-  } catch {
-    throw new HarwestError(usage);
-  }
-}
-
 function printHelp() {
   const color = supportsColor();
   const heading = color
@@ -140,8 +122,10 @@ function printHelp() {
   const columns = process.stdout.columns;
   if (color && columns >= 90) {
     const mascotRows = harwestSprite().split("\n");
-    const sideBySide = lines.map((line, index) => {
-      const mascotRow = mascotRows[index]!;
+    const length = Math.max(lines.length, mascotRows.length);
+    const sideBySide = Array.from({ length }, (_, index) => {
+      const line = lines[index] ?? "";
+      const mascotRow = mascotRows[index] ?? "";
       // Color codes take up bytes but occupy no columns on screen.
       const visibleWidth = Bun.stringWidth(Bun.stripANSI(mascotRow));
       const padding = " ".repeat(40 - visibleWidth);

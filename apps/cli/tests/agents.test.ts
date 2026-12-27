@@ -136,6 +136,8 @@ agentTest(
     expect(yaml).not.toContain("provider:");
     expect(yaml).not.toContain("model:");
 
+    await cli("create", "agent", "pinned", ...target, "--model", "sample-chat");
+
     const custom = await cli(
       "create",
       "agent",
@@ -161,6 +163,14 @@ agentTest(
     const updated = await cli("list", "agents", ...target);
     expect(updated.agents[0].provider).toBe("anthropic");
     expect(updated.agents[1].provider).toBe("mistral");
+    expect(updated.agents[2]).toEqual({
+      name: "pinned",
+      provider: "openai",
+      model: "sample-chat",
+    });
+    expect((await cli("run", "pinned", "Hello", ...target)).text).toBe(
+      "Hello back!",
+    );
 
     expect((await cli("run", "assistant", "Hello", ...target)).error).toContain(
       "ANTHROPIC_API_KEY",

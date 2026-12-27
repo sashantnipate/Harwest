@@ -1,4 +1,5 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { link, mkdir, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { projectName } from "./paths";
 import { HarwestError, selection } from "@harwest/core";
@@ -8,6 +9,10 @@ const workspaceVersion = 1;
 export async function workspaceDefaults(root: string) {
   const file = Bun.file(join(root, "harwest.yaml"));
   const text = await file.text();
+  if (!text.trim()) {
+    throw new HarwestError("Empty harwest.yaml. Repair it before continuing.");
+  }
+
   let config;
   try {
     config = Bun.YAML.parse(text);
@@ -54,19 +59,31 @@ export async function initializeProject(
   await mkdir(join(name, "agents"), { recursive: true });
   const config = join(name, "harwest.yaml");
 
+  if (await Bun.file(config).exists()) {
+    await workspaceDefaults(name);
+    return { config, created: false };
+  }
+
+  const lines = [`version: ${workspaceVersion}`];
+
+  // YAML treats bare IDs such as "true" and "123" as non-string scalars.
+  if (defaults.provider)
+    lines.push(`defaultProvider: ${JSON.stringify(defaults.provider)}`);
+  if (defaults.model)
+    lines.push(`defaultModel: ${JSON.stringify(defaults.model)}`);
+
+  // Publish only complete YAML. A hard link, unlike rename, cannot replace
+  // a workspace another init created while this one was writing.
+  const temp = config + "." + randomUUID();
+  await writeFile(temp, lines.join("\n") + "\n", { flag: "wx" });
   try {
-    const lines = [`version: ${workspaceVersion}`];
-
-    // YAML treats bare IDs such as "true" and "123" as non-string scalars.
-    if (defaults.provider)
-      lines.push(`defaultProvider: ${JSON.stringify(defaults.provider)}`);
-    if (defaults.model)
-      lines.push(`defaultModel: ${JSON.stringify(defaults.model)}`);
-
-    await writeFile(config, lines.join("\n") + "\n", { flag: "wx" });
+    await link(temp, config);
     return { config, created: true };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    await workspaceDefaults(name);
     return { config, created: false };
+  } finally {
+    await unlink(temp);
   }
 }

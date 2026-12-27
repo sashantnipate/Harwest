@@ -56,3 +56,24 @@ test("agent names must match their filenames", async () => {
   await writeFile("agents/writer.yaml", "name: helper\ninstructions: Write");
   await expect(loadAgent(root, "writer")).rejects.toThrow("match the filename");
 });
+
+test("init preserves a broken config and refuses to report success", async () => {
+  for (const yaml of ["", "version: 1\ndefaultProvider:", "[", "version: 2"]) {
+    await writeFile("harwest.yaml", yaml);
+    await expect(initializeProject(".")).rejects.toThrow();
+    expect(await Bun.file("harwest.yaml").text()).toBe(yaml);
+  }
+});
+
+test("concurrent init publishes one complete workspace without overwriting it", async () => {
+  const providers = ["openai", "google"];
+  const results = await Promise.all(
+    providers.map((provider) => initializeProject(".", provider, "chat")),
+  );
+  expect(results.filter((result) => result.created)).toHaveLength(1);
+  const winner = results.findIndex((result) => result.created);
+  expect(await workspaceDefaults(root)).toEqual({
+    provider: providers[winner],
+    model: "chat",
+  });
+});

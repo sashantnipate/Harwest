@@ -1,5 +1,5 @@
 import { fetchCatalog } from "../src/catalog/catalog-http";
-import { useTestProvider } from "./fixtures";
+import { setTestEnv, useTestProvider } from "./fixtures";
 import { expect, test } from "bun:test";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -106,4 +106,72 @@ test("cancelling a retry prevents the next request", async () => {
 
   await expect(pending).rejects.toThrow();
   expect(attempts).toBe(1);
+});
+
+test("Google discovery caches only complete, deduplicated pages", async () => {
+  const restore = setTestEnv({ GEMINI_API_KEY: "google-test" });
+  const cacheDir = await mkdtemp(join(tmpdir(), "harwest-pages-"));
+  const entry = (id: string) => ({
+    name: "models/" + id,
+    supportedGenerationMethods: ["generateContent"],
+  });
+  const urls: string[] = [];
+  let fail = false;
+  try {
+    const load = (refresh = false) =>
+      discoverModels(
+        "google",
+        async (url) => {
+          urls.push(url);
+          if (!new URL(url).search)
+            return Response.json({
+              models: [entry("b")],
+              nextPageToken: "a+/=",
+            });
+          if (fail) return new Response(null, { status: 403 });
+          return Response.json({ models: [entry("a"), entry("b")] });
+        },
+        { cacheDir, refresh },
+      );
+    expect((await load()).ids).toEqual(["a", "b"]);
+    expect(new URL(urls[1]!).searchParams.get("pageToken")).toBe("a+/=");
+    fail = true;
+    const failed = await load(true);
+    expect(failed.issue).toContain("403");
+    expect(failed.ids).toEqual(["a", "b"]);
+    expect((await load()).ids).toEqual(["a", "b"]);
+    expect(urls).toHaveLength(4);
+  } finally {
+    restore();
+    await rm(cacheDir, { recursive: true, force: true });
+  }
+});
+
+test("Anthropic follows last_id even on filtered pages and rejects cursor loops", async () => {
+  const restore = setTestEnv({ ANTHROPIC_API_KEY: "anthropic-test" });
+  try {
+    for (const repeat of [false, true]) {
+      const urls: string[] = [];
+      const result = await discoverModels(
+        "anthropic",
+        async (url) => {
+          urls.push(url);
+          if (urls.length === 1 || (repeat && urls.length === 2))
+            return Response.json({
+              data: [{ id: "image" }],
+              has_more: true,
+              last_id: "image",
+            });
+          return models("chat");
+        },
+        { cacheDir: false },
+      );
+      expect(result.ids).toEqual(repeat ? [] : ["chat"]);
+      expect(urls).toHaveLength(2);
+      expect(new URL(urls[1]!).searchParams.get("after_id")).toBe("image");
+      if (repeat) expect(result.issue).toBeDefined();
+    }
+  } finally {
+    restore();
+  }
 });

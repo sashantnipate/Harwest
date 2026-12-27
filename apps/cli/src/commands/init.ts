@@ -1,6 +1,6 @@
 import { HarwestError, selection } from "@harwest/core";
 import { dirname, join } from "node:path";
-import { gold as heading, logger } from "../ui/logger";
+import { gold as heading, logger, projectFlag } from "../ui/logger";
 import { interactive, prompts } from "../ui/prompts";
 import { initializeProject } from "../project/initialize";
 import { defaultProject, projectName } from "../project/paths";
@@ -79,7 +79,5 @@ export async function init(
   if (json) return console.log(JSON.stringify({ config, created }));
   await showResult(config, created);
   const dir = dirname(config);
-  logger.next(
-    "harwest create agent" + (dir === "." ? "" : ' --project "' + dir + '"'),
-  );
+  logger.next("harwest create agent" + (dir === "." ? "" : projectFlag(dir)));
 }

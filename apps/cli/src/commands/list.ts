@@ -1,5 +1,5 @@
 import { listAgents, workspace } from "../project/scaffold";
-import { dim, gold, logger } from "../ui/logger";
+import { dim, gold, logger, projectFlag } from "../ui/logger";
 
 export async function listWorkspaceAgents(
   project: string | undefined,
@@ -14,8 +14,7 @@ export async function listWorkspaceAgents(
 
   console.log(`\n  ${gold("Agents")}  ${dim(String(agents.length))}\n`);
   if (agents.length === 0) {
-    const projectFlag = project ? ` --project "${project}"` : "";
-    logger.next(`harwest create agent assistant${projectFlag}`);
+    logger.next(`harwest create agent assistant${projectFlag(project)}`);
     return;
   }
 

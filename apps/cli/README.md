@@ -48,6 +48,7 @@ ACME_API_KEY=your_key
 ```
 
 Harwest uppercases the ID and replaces dots and hyphens with underscores.
+Choose an ID whose key is not reserved by a built-in provider. For example, `gemini` is reserved because Google uses `GEMINI_API_KEY`.
 Use HTTPS for remote endpoints. HTTP is allowed for loopback servers.
 Harwest sends a bearer token to the configured URL and appends `/models` for
 discovery and `/chat/completions` for generation. Enter the model manually

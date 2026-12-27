@@ -1,7 +1,7 @@
 import { HarwestError, agentSelection, resolveAgent } from "@harwest/core";
 import { workspaceDefaults } from "../../project/initialize";
 import { createAgentFile, workspace } from "../../project/scaffold";
-import { dim, gold, logger } from "../../ui/logger";
+import { dim, gold, logger, projectFlag } from "../../ui/logger";
 import { showAgentHeader } from "../../ui/mascot";
 import { interactive, prompts } from "../../ui/prompts";
 
@@ -58,6 +58,10 @@ export async function createAgent(
     }
   }
 
+  // Bind explicit models to their provider. Fully inherited agents should
+  // still follow workspace changes.
+  if (model !== undefined) provider ??= fallback.provider;
+
   const agent = {
     name: name ?? "",
     instructions: instructions ?? defaultInstructions,
@@ -81,11 +85,10 @@ export async function createAgent(
   console.log(`  ${dim("File")}      ${path}`);
   console.log(`  ${dim("Provider")}  ${effective.provider ?? "unset"}`);
   console.log(`  ${dim("Model")}     ${effective.model ?? "unset"}\n`);
-  const target = options.project ? ` --project "${options.project}"` : "";
   const providerFlag = effective.provider ? "" : " --provider <name>";
   const modelFlag = effective.model ? "" : " --model <id>";
 
   logger.next(
-    `harwest run ${name} "Hello"${providerFlag}${modelFlag}${target}`,
+    `harwest run ${name} "Hello"${providerFlag}${modelFlag}${projectFlag(options.project)}`,
   );
 }

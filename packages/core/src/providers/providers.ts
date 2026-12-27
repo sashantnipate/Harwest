@@ -54,8 +54,20 @@ export const providerNames = new Map(
   Object.entries(providers).map(([id, config]) => [id, config.name]),
 );
 
+const builtInKeys = new Set(
+  Object.values(providers).flatMap(({ keys }) => keys),
+);
+
 function customProvider(id: string) {
   const prefix = id.toUpperCase().replace(/[.-]/g, "_");
+  // Check the normalized name, including aliases such as GEMINI_API_KEY.
+  const key = `${prefix}_API_KEY`;
+  if (builtInKeys.has(key)) {
+    throw new HarwestError(
+      `${key} is reserved for a built-in provider. Choose another compatible provider ID.`,
+    );
+  }
+
   const variable = `${prefix}_BASE_URL`;
   const value = process.env[variable]?.trim();
   const url = value ? URL.parse(value) : null;
@@ -73,14 +85,14 @@ function customProvider(id: string) {
     url.hash
   ) {
     throw new HarwestError(
-      `Set ${variable} to a trusted HTTPS API base URL and ${prefix}_API_KEY in .env.`,
+      `Set ${variable} to a trusted HTTPS API base URL and ${key} in .env.`,
     );
   }
 
   return {
     name: id,
     baseURL: url.href.replace(/\/+$/, ""),
-    keys: [`${prefix}_API_KEY`],
+    keys: [key],
     create: createCompatible,
   };
 }

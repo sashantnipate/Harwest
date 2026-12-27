@@ -27,7 +27,7 @@ test("escape during lookup cancels even when the catalog returns cached data", a
   const output = spyOn(process.stdout, "write").mockImplementation(() => true);
   try {
     const choose = modelPrompt(
-      keys(),
+      keys("return"),
       async () => "",
       async () => {
         process.stdin.emit("keypress", "", { name: "escape" });

@@ -48,18 +48,17 @@ function accountId(provider: string, entry: Record<string, unknown>) {
 const nonChatModel =
   /(^|-)(audio|image|tts|realtime|transcribe|embedding|live|batch|video|whisper|moderation|dall-e|sora)(-|$)/i;
 
-function accountIds(provider: string, data: unknown) {
-  if (!record(data)) return;
+function accountIds(provider: string, data: Record<string, unknown>) {
   const entries = data.data ?? data.models;
   if (!Array.isArray(entries)) return;
 
-  const ids = new Set<string>();
+  const ids: string[] = [];
   for (const entry of entries) {
     if (!record(entry)) continue;
     const id = accountId(provider, entry);
-    if (validModelId(id) && !nonChatModel.test(id)) ids.add(id);
+    if (validModelId(id) && !nonChatModel.test(id)) ids.push(id);
   }
-  return [...ids].sort();
+  return ids;
 }
 
 function headersFor(provider: string, apiKey: string) {
@@ -98,25 +97,52 @@ export async function discoverModels(
     return { ids: cached.ids, source: `Cached ${name} models` };
   }
 
-  const result = await fetchCatalog(request, {
-    url: `${baseURL}/models`,
-    headers: headersFor(provider, apiKey),
-    credential: variable,
-    signal: options.signal,
-    timeoutMs: 10_000,
-  });
+  const url = new URL(`${baseURL}/models`);
+  const headers = headersFor(provider, apiKey);
+  const ids = new Set<string>();
+  const seen = new Set<string>();
 
-  if ("data" in result) {
-    const ids = accountIds(provider, result.data);
-    if (ids?.length) {
-      await cache?.save(ids);
-      return { ids, source: `Live ${name} models` };
+  for (;;) {
+    const result = await fetchCatalog(request, {
+      url: url.href,
+      headers,
+      credential: variable,
+      signal: options.signal,
+      timeoutMs: 10_000,
+    });
+    if ("error" in result) return fallback(result.error);
+
+    options.signal?.throwIfAborted();
+    const page = result.data;
+    if (!record(page)) return fallback("Invalid model list response");
+    const pageIds = accountIds(provider, page);
+    if (!pageIds) return fallback("Invalid model list response");
+    for (const id of pageIds) ids.add(id);
+
+    // Even a page containing only filtered models can have a successor.
+    // Keep credentials on the configured host by changing only the cursor.
+    let cursor: unknown;
+    if (provider === "google" && page.nextPageToken) {
+      cursor = page.nextPageToken;
+    } else if (provider === "anthropic" && page.has_more === true) {
+      cursor = page.last_id;
+    } else {
+      break;
     }
-    return fallback(
-      ids ? `No text models listed by ${name}` : "Invalid model list response",
+    if (typeof cursor !== "string" || !cursor || seen.has(cursor)) {
+      return fallback("Invalid model list cursor");
+    }
+    seen.add(cursor);
+    url.searchParams.set(
+      provider === "google" ? "pageToken" : "after_id",
+      cursor,
     );
   }
-  return fallback(result.error);
+
+  if (!ids.size) return fallback(`No text models listed by ${name}`);
+  const complete = [...ids].sort();
+  await cache?.save(complete);
+  return { ids: complete, source: `Live ${name} models` };
 
   function fallback(reason: string): ModelList {
     if (!cached) return unavailable(reason);
