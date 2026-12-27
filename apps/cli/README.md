@@ -1,15 +1,75 @@
-# @harwest/cli
+# Harwest CLI
 
-`src/index.ts` starts the CLI and `src/cli.ts` routes arguments. Add command handlers under `src/commands/` following the command path, such as `create/agent.ts` for `harwest create agent`. Keep filesystem operations in `src/project/`, terminal rendering in `src/ui/`, and top-level error handling in `src/errors/`. Run `bun test apps/cli/tests` from the workspace root.
-
-Run these from the workspace root with Bun. On Windows PowerShell use bun.cmd if needed.
+Run these commands from the repository root. Use `bun.cmd` in PowerShell if script execution is disabled.
 
 ```sh
-bun run cli preview
-bun run cli init
-bun run cli create agent reviewer --instructions "Review code for bugs."
+bun run cli --help
+bun run cli init render
+bun run cli create agent --project render
+bun run cli list agents --project render
 ```
 
-Setup creates harwest/harwest.yaml and harwest/agents/. Creating an agent writes an editable YAML file. Existing files are preserved. Agent execution is still planned.
+Setup asks for an optional default provider. Use the up and down arrows and press Enter to confirm. Choose Skip to decide later. After selecting a provider, pick a workspace model or choose **Configure later**. Harwest saves explicit choices as `defaultProvider` and `defaultModel` in `harwest.yaml`. Existing files are preserved. To change an existing workspace, edit these fields directly.
 
-The built-in pixel art appears in interactive terminals on setup, agent creation, help and server startup. Below 36 columns it uses a compact title. In CI, redirected output, dumb terminals and NO_COLOR mode, automatic banners are hidden and preview prints HARWEST. No image files or install scripts are needed.
+When creating an agent, press Enter to inherit workspace settings or select a different provider and model. Type to filter the text models from the [public Vercel AI Gateway catalog](https://ai-gateway.vercel.sh/v1/models). Browsing requires no API key. Harwest runs agents through the selected provider's direct API, which determines the model IDs and access it accepts. Choose **Enter custom model ID** to supply a provider-native ID. **Configure later** leaves the model unset.
+
+The picker caches successful lookups for 24 hours in `~/.harwest/cache/models`.
+Choose **Refresh models** to fetch the public catalog again. If the lookup fails,
+the picker shows the reason and can use its last successful list.
+
+## Connect a model
+
+See [the example environment file](../../.env.example) for supported variables. Set the selected provider's key in your shell or the .env file where you launch Bun. Keep credentials out of YAML. Harwest uses the official AI SDK providers internally and sends requests directly to each provider. Provider charges may apply.
+
+| Provider | Environment variable |
+| --- | --- |
+| `openai` | `OPENAI_API_KEY` |
+| `anthropic` | `ANTHROPIC_API_KEY` |
+| `google` | `GEMINI_API_KEY`, `GOOGLE_API_KEY` or `GOOGLE_GENERATIVE_AI_API_KEY` |
+| `mistral` | `MISTRAL_API_KEY` |
+| `deepseek` | `DEEPSEEK_API_KEY` |
+
+```sh
+bun run cli create agent reviewer --project render --provider openai --model gpt-4o-mini --instructions "Review code for bugs."
+bun run cli run reviewer "Review this expression: 10 / 0" --project render
+```
+
+Use a model ID available to your account. A run flag overrides the agent model, which overrides the workspace model. Switching providers discards models belonging to the previous provider. If no model is configured, supply `--model` when running the agent.
+
+## Other OpenAI-compatible providers
+
+Choose **Other OpenAI-compatible provider** during setup or agent creation.
+Enter an ID such as `acme`. Set these variables in the .env where you run Bun,
+using the provider's own API base URL and key.
+
+```dotenv
+ACME_BASE_URL=https://api.example.com/v1
+ACME_API_KEY=your_key
+```
+
+Harwest uppercases the ID and replaces dots and hyphens with underscores.
+Use HTTPS for remote endpoints. HTTP is allowed for loopback servers.
+Harwest sends a bearer token to the configured URL and appends `/models` for
+discovery and `/chat/completions` for generation. Enter the model manually
+if listing is unavailable. Specify the provider alongside namespaced model IDs.
+
+```sh
+bun run cli create agent helper --project render --provider acme --model org/model
+```
+
+DeepSeek has a built-in URL. Type `deepseek` under **Other OpenAI-compatible provider** or use `--provider deepseek`
+and set `DEEPSEEK_API_KEY`.
+
+## Files and commands
+
+- `init` prompts for a folder. Enter accepts `Harwest`, or use `./` for the current directory. Setup preserves existing files.
+- New workspaces use schema version 1. Unversioned files and combined provider/model IDs load without rewriting YAML. Unsupported versions are rejected. A workspace starts with `harwest.yaml` and `agents/`. Each agent lives in `agents/<name>.yaml`. Keep the name in sync with its filename. Changes take effect on the next command.
+- `--project` selects a child folder. Without it the CLI checks the current directory, then the default and legacy workspace folders.
+- `--json` on init, create, list or run skips prompts and artwork. Pass an agent name to create. Success goes to stdout and errors to stderr with a nonzero exit code.
+- `preview` shows the pixel mascot.
+
+## Development
+
+`src/index.ts` starts the CLI. `src/cli.ts` routes arguments, `src/commands/` handles commands, `src/project/` handles files, and `src/ui/` renders the terminal. Agent validation and model execution live in `@harwest/core`.
+
+Run `bun test apps/cli/tests`. The tests use temporary workspaces and a local mock API.

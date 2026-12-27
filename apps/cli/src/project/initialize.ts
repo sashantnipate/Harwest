@@ -1,10 +1,69 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { agents, config } from "./paths";
+import { join } from "node:path";
+import { projectName } from "./paths";
+import { HarwestError, selection } from "@harwest/core";
 
-export async function initializeProject() {
-  await mkdir(agents, { recursive: true });
+const workspaceVersion = 1;
+
+export async function workspaceDefaults(root: string) {
+  const file = Bun.file(join(root, "harwest.yaml"));
+  const text = await file.text();
+  let config;
   try {
-    await writeFile(config, "version: 1\n", { flag: "wx" });
+    config = Bun.YAML.parse(text);
+  } catch {
+    throw new HarwestError("Invalid YAML in harwest.yaml.");
+  }
+  if (config == null) return {};
+  if (typeof config !== "object" || Array.isArray(config))
+    throw new HarwestError("Expected a mapping in harwest.yaml.");
+
+  // Unversioned workspaces use the same fields. Normalize legacy combined
+  // model IDs in memory so loading a workspace preserves comments and edits.
+  const fields = config as {
+    version?: unknown;
+    defaultProvider?: string;
+    defaultModel?: string;
+  };
+  if (fields.version !== undefined && fields.version !== workspaceVersion) {
+    throw new HarwestError(
+      "Unsupported harwest.yaml version. Expected version 1.",
+    );
+  }
+
+  return validateDefaults(fields.defaultProvider, fields.defaultModel);
+}
+
+function validateDefaults(provider?: string, model?: string) {
+  const defaults = selection(provider, model);
+  if (defaults.model && !defaults.provider) {
+    throw new HarwestError(
+      "Set defaultProvider in harwest.yaml or use --provider with --model.",
+    );
+  }
+  return defaults;
+}
+
+export async function initializeProject(
+  input?: string,
+  provider?: string,
+  model?: string,
+) {
+  const defaults = validateDefaults(provider, model);
+  const name = projectName(input);
+  await mkdir(join(name, "agents"), { recursive: true });
+  const config = join(name, "harwest.yaml");
+
+  try {
+    const lines = [`version: ${workspaceVersion}`];
+
+    // YAML treats bare IDs such as "true" and "123" as non-string scalars.
+    if (defaults.provider)
+      lines.push(`defaultProvider: ${JSON.stringify(defaults.provider)}`);
+    if (defaults.model)
+      lines.push(`defaultModel: ${JSON.stringify(defaults.model)}`);
+
+    await writeFile(config, lines.join("\n") + "\n", { flag: "wx" });
     return { config, created: true };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
