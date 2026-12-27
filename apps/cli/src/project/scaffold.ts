@@ -1,21 +1,87 @@
-import { writeFile } from "node:fs/promises";
+import { workspaceDefaults } from "./initialize";
+import {
+  HarwestError,
+  resolveAgent,
+  parseAgent,
+  validateName,
+  type Agent,
+} from "@harwest/core";
+import { existsSync } from "node:fs";
+import { readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { agents } from "./paths";
+import { defaultProject, projectName } from "./paths";
 
-export async function createAgentFile(name: string, instructions: string) {
-  if (!/^[a-z][a-z0-9_-]{0,63}$/.test(name) || /^(con|prn|aux|nul|com\d|lpt\d)$/.test(name)) {
-    throw Error("Use a valid agent name starting with a lowercase letter (a-z, 0-9, _ or -, max 64).");
-  }
-  if (!instructions.trim()) throw Error("Instructions cannot be empty.");
-  const path = join(agents, name + ".yaml");
-  const yaml = `name: ${JSON.stringify(name)}\ninstructions: ${JSON.stringify(instructions)}\n`;
+export function workspace(project?: string) {
+  const options =
+    project === undefined
+      ? [".", defaultProject, "harwest"]
+      : [projectName(project)];
+  const root = options.find((dir) => existsSync(join(dir, "harwest.yaml")));
+  if (!root)
+    throw new HarwestError(
+      "Run harwest init first, or select a workspace with --project <name>.",
+    );
+  return root;
+}
+
+export async function createAgentFile(input: Agent, root: string) {
+  const agent = parseAgent(input);
+  const path = join(root, "agents", agent.name + ".yaml");
+  const yaml = Object.entries(agent)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `${key}: ${JSON.stringify(value)}\n`)
+    .join("");
   try {
     await writeFile(path, yaml, { flag: "wx" });
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    if (code === "EEXIST") throw Error(`Agent already exists at ${path}`);
-    if (code === "ENOENT") throw Error("Run harwest init first.");
+    if (code === "EEXIST")
+      throw new HarwestError(`Agent already exists at ${path}`);
+    if (code === "ENOENT") throw new HarwestError("Run harwest init first.");
     throw error;
   }
   return path;
+}
+
+export async function loadAgent(root: string, name: string) {
+  validateName(name);
+  const path = join(root, "agents", name + ".yaml");
+  const file = Bun.file(path);
+  if (!(await file.exists()))
+    throw new HarwestError(`No agent at ${path}. Run harwest list agents.`);
+  const text = await file.text();
+
+  let value: unknown;
+  try {
+    value = Bun.YAML.parse(text);
+  } catch {
+    throw new HarwestError(`Invalid YAML in ${path}.`);
+  }
+
+  try {
+    const agent = parseAgent(value);
+    if (agent.name !== name)
+      throw new HarwestError("Agent name must match the filename.");
+    return agent;
+  } catch (error) {
+    if (!(error instanceof HarwestError)) throw error;
+    throw new HarwestError(`${path}: ${error.message}`);
+  }
+}
+
+export async function listAgents(root: string) {
+  const fallback = await workspaceDefaults(root);
+  const files = await readdir(join(root, "agents"));
+  return Promise.all(
+    files
+      .filter((f) => f.endsWith(".yaml"))
+      .sort()
+      .map(async (file) => {
+        const { name, provider, model } = resolveAgent(
+          await loadAgent(root, file.slice(0, -5)),
+          fallback,
+        );
+        return { name, provider: provider ?? null, model: model ?? null };
+      }),
+  );
 }

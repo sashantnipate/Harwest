@@ -5,7 +5,14 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "typecheck": "bun check"
+    "typecheck": "tsc --noEmit"
   },
-  "exports": "./src/index.ts"
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.128",
+    "@ai-sdk/google": "^4.0.149",
+    "@ai-sdk/mistral": "^4.0.107",
+    "@ai-sdk/openai": "^4.0.144",
+    "ai": "^7.1.20"
+  }
 }

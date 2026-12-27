@@ -1,6 +1,10 @@
+import { wantsJson } from "../options";
 import { logger } from "../ui/logger";
 
 export function handleError(error: unknown) {
-  logger.error(error instanceof Error ? error.message : String(error));
+  const message = error instanceof Error ? error.message : String(error);
+  if (wantsJson(Bun.argv.slice(2)))
+    console.error(JSON.stringify({ error: message }));
+  else logger.error(message);
   process.exitCode = 1;
 }

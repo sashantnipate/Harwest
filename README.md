@@ -6,11 +6,16 @@
 
 ## Run locally
 
+From the repository root, use Bun 1.5.0 to install dependencies and create a sample workspace.
+
 ```sh
 bun install --frozen-lockfile
-bun run dev
+bun run harwest --help
+bun run harwest init demo --json
+bun run harwest create agent assistant --project demo --json
+bun run harwest list agents --project demo
 ```
 
-Open the [health check](http://127.0.0.1:4000/health) to verify the server is running.
+To create your own workspace, run `bun run harwest init`. The default folder is `Harwest`. See the [CLI guide](./apps/cli/README.md) for agent creation, provider keys and model selection. Keep credentials in your shell or a local `.env` file.
 
-Harwest is in early development. The CLI can initialize a project and create agent files. Workflow and agent execution are still in development.
+The [core package](./packages/core/README.md) validates agents, resolves models and runs prompts. Run `bun run check` to type-check the repository and run the tests.
