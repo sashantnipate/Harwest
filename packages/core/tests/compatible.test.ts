@@ -113,6 +113,8 @@ for (const failure of ["timeout", "blank"]) {
 test("Google uses only Gemini by default and respects workspace key names", async () => {
   const restore = setTestEnv({
     GEMINI_API_KEY: "",
+    GOOGLE_API_KEY: "unused",
+    GOOGLE_GENERATIVE_AI_API_KEY: "unused",
     MY_PERSONAL_KEY: "",
   });
   try {
@@ -132,6 +134,9 @@ test("Google uses only Gemini by default and respects workspace key names", asyn
 test("compatible endpoints cannot claim built-in Google credentials", async () => {
   const restore = setTestEnv({
     GEMINI_BASE_URL: "https://other.example/v1",
+    GOOGLE_GENERATIVE_AI_BASE_URL: "https://other.example/v1",
+    GOOGLE_GENERATIVE_AI_API_KEY: "google-only",
+    GOOGLE_API_KEY: "google-only",
     SAMPLE_BASE_URL: "https://other.example/v1",
     GEMINI_API_KEY: "google-only",
   });
@@ -142,14 +147,27 @@ test("compatible endpoints cannot claim built-in Google credentials", async () =
       calls++;
       return chatReply(agent.model);
     }, original);
-    const list = await discoverModels("gemini", fetch, { cacheDir: false });
-    expect(list.issue).toContain("reserved");
-    await expect(
-      runAgent({ ...agent, provider: "gemini" }, "Hello"),
-    ).rejects.toThrow("reserved");
-    await expect(runAgent({ ...agent, provider: "sample" }, "Hello", {
-      workspace: { apiKeyEnv: { sample: "GEMINI_API_KEY" } },
-    })).rejects.toThrow("reserved");
+    for (const provider of ["gemini", "google-generative-ai"]) {
+      const list = await discoverModels(provider, fetch, { cacheDir: false });
+      expect(list.issue).toContain("reserved");
+      await expect(runAgent({ ...agent, provider }, "Hello")).rejects.toThrow(
+        "reserved",
+      );
+    }
+    const sample = { ...agent, provider: "sample" };
+    for (const key of [
+      "GEMINI_API_KEY",
+      "GOOGLE_API_KEY",
+      "GOOGLE_GENERATIVE_AI_API_KEY",
+    ]) {
+      const workspace = { apiKeyEnv: { sample: key } };
+      await expect(runAgent(sample, "Hello", { workspace })).rejects.toThrow(
+        "reserved",
+      );
+      await expect(
+        runAgent({ ...sample, apiKeyEnv: key }, "Hello"),
+      ).rejects.toThrow("reserved");
+    }
     expect(calls).toBe(0);
   } finally {
     globalThis.fetch = original;

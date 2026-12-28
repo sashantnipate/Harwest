@@ -54,14 +54,17 @@ export const providerNames = new Map(
   Object.entries(providers).map(([id, config]) => [id, config.name]),
 );
 
-const builtInKeys = new Map<string, string>(
-  Object.entries(providers).map(([id, { key }]) => [key, id] as const),
-);
+const credentialOwners = new Map<string, string>([
+  ...Object.entries(providers).map(([id, { key }]) => [key, id] as const),
+  // Reserve these names without adding them to Google's default lookup.
+  ["GOOGLE_API_KEY", "google"],
+  ["GOOGLE_GENERATIVE_AI_API_KEY", "google"],
+]);
 
 function customProvider(id: string) {
   const prefix = id.toUpperCase().replace(/[.-]/g, "_");
   const key = `${prefix}_API_KEY`;
-  if (builtInKeys.has(key)) {
+  if (credentialOwners.has(key)) {
     throw new HarwestError(
       `${key} is reserved for a built-in provider. Choose another compatible provider ID.`,
     );
@@ -103,7 +106,7 @@ export function providerConfig(id: string, apiKeyEnv?: Record<string, string>) {
   const variable = apiKeyEnv && Object.hasOwn(apiKeyEnv, id)
     ? apiKeyEnv[id]!
     : config.key;
-  const owner = builtInKeys.get(variable.toUpperCase());
+  const owner = credentialOwners.get(variable.toUpperCase());
   if (owner && owner !== id)
     throw new HarwestError("API key variable reserved for another provider.");
 
