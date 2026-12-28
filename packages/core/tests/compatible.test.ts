@@ -29,6 +29,7 @@ test("compatible endpoints keep credentials separate and preserve model namespac
   const restore = setTestEnv({
     FIRST_BASE_URL: "https://first.example/v1",
     FIRST_API_KEY: "first-key",
+    MY_SECOND_KEY: "mapped-key",
     SECOND_BASE_URL: "https://second.example/v1/",
     SECOND_API_KEY: "second-key",
   });
@@ -54,10 +55,15 @@ test("compatible endpoints keep credentials separate and preserve model namespac
       expect(reply.text).toBe("OK");
     }
 
+    await runAgent({ ...agent, provider: "first", apiKeyEnv: "FIRST_API_KEY" }, "Hello", {
+      override: { provider: "second", model: agent.model },
+      workspace: { apiKeyEnv: { Second: "MY_SECOND_KEY" } },
+    });
     expect(calls).toEqual([
       "https://second.example/v1/models Bearer second-key list",
       "https://first.example/v1/chat/completions Bearer first-key org/model",
       "https://second.example/v1/chat/completions Bearer second-key org/model",
+      "https://second.example/v1/chat/completions Bearer mapped-key org/model",
     ]);
   } finally {
     globalThis.fetch = original;
@@ -104,12 +110,35 @@ for (const failure of ["timeout", "blank"]) {
   );
 }
 
+test("Google uses only Gemini by default and respects workspace key names", async () => {
+  const restore = setTestEnv({
+    GEMINI_API_KEY: "",
+    GOOGLE_API_KEY: "unused",
+    GOOGLE_GENERATIVE_AI_API_KEY: "unused",
+    MY_PERSONAL_KEY: "",
+  });
+  try {
+    const google = { ...agent, provider: "google", model: "example" };
+    const list = await discoverModels("google", fetch, { cacheDir: false });
+    expect(list.issue).toBe("Missing GEMINI_API_KEY");
+    process.env.GEMINI_API_KEY = "default";
+    const workspace = { apiKeyEnv: { google: "MY_PERSONAL_KEY" } };
+    await expect(runAgent(google, "Hello", { workspace })).rejects.toThrow(
+      "Set MY_PERSONAL_KEY",
+    );
+  } finally {
+    restore();
+  }
+});
+
 test("compatible endpoints cannot claim built-in Google credentials", async () => {
   const restore = setTestEnv({
     GEMINI_BASE_URL: "https://other.example/v1",
-    GEMINI_API_KEY: "google-only",
     GOOGLE_GENERATIVE_AI_BASE_URL: "https://other.example/v1",
-    GOOGLE_GENERATIVE_AI_API_KEY: "google-alias",
+    GOOGLE_GENERATIVE_AI_API_KEY: "google-only",
+    GOOGLE_API_KEY: "google-only",
+    SAMPLE_BASE_URL: "https://other.example/v1",
+    GEMINI_API_KEY: "google-only",
   });
   const original = globalThis.fetch;
   let calls = 0;
@@ -118,12 +147,26 @@ test("compatible endpoints cannot claim built-in Google credentials", async () =
       calls++;
       return chatReply(agent.model);
     }, original);
-    for (const provider of ["gemini", "google-generative.ai"]) {
+    for (const provider of ["gemini", "google-generative-ai"]) {
       const list = await discoverModels(provider, fetch, { cacheDir: false });
       expect(list.issue).toContain("reserved");
       await expect(runAgent({ ...agent, provider }, "Hello")).rejects.toThrow(
         "reserved",
       );
+    }
+    const sample = { ...agent, provider: "sample" };
+    for (const key of [
+      "GEMINI_API_KEY",
+      "GOOGLE_API_KEY",
+      "GOOGLE_GENERATIVE_AI_API_KEY",
+    ]) {
+      const workspace = { apiKeyEnv: { sample: key } };
+      await expect(runAgent(sample, "Hello", { workspace })).rejects.toThrow(
+        "reserved",
+      );
+      await expect(
+        runAgent({ ...sample, apiKeyEnv: key }, "Hello"),
+      ).rejects.toThrow("reserved");
     }
     expect(calls).toBe(0);
   } finally {

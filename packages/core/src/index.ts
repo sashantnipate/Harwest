@@ -6,6 +6,7 @@ export { discoverModels, pickerModels } from "./catalog/catalog";
 export { runAgent, type ExecutableAgent } from "./agents/run";
 export {
   agentSelection,
+  parseApiKeyEnv,
   parseProvider,
   resolveAgent,
   selection,

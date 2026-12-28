@@ -1,11 +1,12 @@
 import { HarwestError } from "../errors";
-import { selection } from "./models";
+import { parseApiKeyEnv, parseKeyVariable, selection } from "./models";
 
 export interface Agent {
   name: string;
   instructions: string;
   provider?: string;
   model?: string;
+  apiKeyEnv?: string | Record<string, string>;
 }
 
 export function validateName(name: string) {
@@ -38,6 +39,13 @@ export function validateAgent(value: unknown): Agent {
     instructions: agent.instructions,
     provider: agent.provider,
     model: agent.model,
+    ...(agent.apiKeyEnv === undefined
+      ? {}
+      : {
+          apiKeyEnv: typeof agent.apiKeyEnv === "string"
+            ? parseKeyVariable(agent.apiKeyEnv)
+            : parseApiKeyEnv(agent.apiKeyEnv),
+        }),
   };
 }
 

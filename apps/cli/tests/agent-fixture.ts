@@ -76,6 +76,8 @@ export function agentTest(
                 ANTHROPIC_API_KEY: "",
                 MISTRAL_API_KEY: "test-only",
                 OPENAI_API_KEY: openaiKey,
+                TEST_AGENT_KEY: "direct-test-key",
+                TEST_WORKSPACE_KEY: "invalid",
               },
             },
           );

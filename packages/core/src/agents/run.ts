@@ -1,7 +1,7 @@
 import { HarwestError } from "../errors";
 import { generateText, type LanguageModel } from "ai";
 import { validateAgent, type Agent } from "./agent";
-import { resolveAgent, type Selection } from "./models";
+import { parseApiKeyEnv, resolveAgent, type Selection } from "./models";
 import { providerConfig } from "../providers/providers";
 
 function requestFailure(
@@ -24,10 +24,10 @@ function requestFailure(
   return new HarwestError(`${label} request failed${detail}. ${hint}`);
 }
 
-export type ExecutableAgent = Required<Agent>;
+export type ExecutableAgent = Agent & { provider: string; model: string };
 
 interface RunOptions {
-  workspace?: Selection;
+  workspace?: Selection & { apiKeyEnv?: Record<string, string> };
   override?: Selection;
 }
 
@@ -36,7 +36,7 @@ function prepareAgent(
   prompt: string,
   options: RunOptions,
 ): ExecutableAgent {
-  const { name, provider, model, instructions } = resolveAgent(
+  const { name, provider, model, instructions, apiKeyEnv } = resolveAgent(
     validateAgent(input),
     options.workspace,
     options.override,
@@ -52,7 +52,7 @@ function prepareAgent(
       `Set a model for ${provider} in the agent YAML or use --model <id>.`,
     );
 
-  return { name, provider, model, instructions };
+  return { name, provider, model, instructions, apiKeyEnv };
 }
 
 /** Resolve settings before reading credentials or sending a prompt. */
@@ -61,19 +61,22 @@ export async function runAgent(
   prompt: string,
   options: RunOptions = {},
 ) {
-  const { name, provider, model, instructions } = prepareAgent(
+  const { name, provider, model, instructions, apiKeyEnv } = prepareAgent(
     input,
     prompt,
     options,
   );
 
+  const workspaceKeys = options.workspace?.apiKeyEnv;
+  const keys = workspaceKeys === undefined ? {} : parseApiKeyEnv(workspaceKeys);
+  const agentKeys = typeof apiKeyEnv === "string" ? { [provider]: apiKeyEnv } : apiKeyEnv;
   const {
     create,
     apiKey,
     baseURL,
     variable,
     name: label,
-  } = providerConfig(provider);
+  } = providerConfig(provider, { ...keys, ...agentKeys });
   if (!apiKey)
     throw new HarwestError(
       `Set ${variable} in your shell or .env to use ${label}.`,

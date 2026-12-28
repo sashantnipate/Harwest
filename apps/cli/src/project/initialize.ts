@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { link, mkdir, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { projectName } from "./paths";
-import { HarwestError, selection } from "@harwest/core";
+import { HarwestError, parseApiKeyEnv, selection } from "@harwest/core";
 
 const workspaceVersion = 1;
 
@@ -29,6 +29,7 @@ export async function workspaceDefaults(root: string) {
     version?: unknown;
     defaultProvider?: string;
     defaultModel?: string;
+    apiKeyEnv?: unknown;
   };
   if (fields.version !== undefined && fields.version !== workspaceVersion) {
     throw new HarwestError(
@@ -36,7 +37,10 @@ export async function workspaceDefaults(root: string) {
     );
   }
 
-  return validateDefaults(fields.defaultProvider, fields.defaultModel);
+  const defaults = validateDefaults(fields.defaultProvider, fields.defaultModel);
+  const mapping = fields.apiKeyEnv;
+  if (mapping === undefined) return defaults;
+  return { ...defaults, apiKeyEnv: parseApiKeyEnv(mapping) };
 }
 
 function validateDefaults(provider?: string, model?: string) {

@@ -25,9 +25,38 @@ See [the example environment file](../../.env.example) for supported variables. 
 | --- | --- |
 | `openai` | `OPENAI_API_KEY` |
 | `anthropic` | `ANTHROPIC_API_KEY` |
-| `google` | `GEMINI_API_KEY`, `GOOGLE_API_KEY` or `GOOGLE_GENERATIVE_AI_API_KEY` |
+| `google` | `GEMINI_API_KEY` |
 | `mistral` | `MISTRAL_API_KEY` |
 | `deepseek` | `DEEPSEEK_API_KEY` |
+
+To use a different environment variable name, add an optional mapping to
+`harwest.yaml`. Keep the secret in your shell or local `.env`.
+
+```yaml
+defaultProvider: google
+apiKeyEnv:
+  google: MY_PERSONAL_GOOGLE_KEY
+```
+
+Set `MY_PERSONAL_GOOGLE_KEY` to your key. In `agents/helper.yaml`, use a single
+variable name for the agent's provider.
+
+```yaml
+name: helper
+instructions: Be helpful.
+provider: openai
+apiKeyEnv: MY_OPENAI_API_KEY
+```
+
+Omit `provider` to use the current workspace provider. The single key follows
+that default if you edit the workspace. Pin the provider as above to keep
+the key tied to OpenAI. A run override that switches providers skips the
+single key. Agents can also use the same per-provider mapping as workspaces.
+
+For the selected provider, Harwest checks the agent setting first, then the
+workspace mapping, then the provider's default variable name. If the chosen
+variable is empty or missing, the run stops. Review mappings
+and custom endpoints before running a workspace from someone else.
 
 ```sh
 bun run cli create agent reviewer --project render --provider openai --model gpt-4o-mini --instructions "Review code for bugs."
