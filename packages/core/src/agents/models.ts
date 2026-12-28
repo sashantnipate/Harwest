@@ -21,15 +21,19 @@ export function parseProvider(value: unknown): Provider | undefined {
   return provider;
 }
 
+export function parseKeyVariable(value: unknown): string {
+  if (typeof value !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value))
+    throw new HarwestError("Use an environment variable name in apiKeyEnv.");
+  return value;
+}
+
 export function parseApiKeyEnv(mapping: unknown): Record<string, string> {
   if (!mapping || typeof mapping !== "object" || Array.isArray(mapping))
     throw new HarwestError("Expected a provider mapping for apiKeyEnv.");
   const apiKeyEnv: Record<string, string> = Object.create(null);
   for (const [id, variable] of Object.entries(mapping)) {
     const provider = parseProvider(id)!;
-    if (typeof variable !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(variable))
-      throw new HarwestError("Use an environment variable name in apiKeyEnv.");
-    apiKeyEnv[provider] = variable;
+    apiKeyEnv[provider] = parseKeyVariable(variable);
   }
   return apiKeyEnv;
 }
@@ -104,5 +108,9 @@ export function resolveAgent(
       ? selected?.replace(/^(claude-\w+)-(\d+)\.(\d+)$/, "$1-$2-$3")
       : selected;
 
-  return { ...agent, provider, model };
+  const resolved = { ...agent, provider, model };
+  // A single key belongs to the saved or inherited provider before overrides.
+  if (typeof agent.apiKeyEnv === "string" && provider !== originalProvider)
+    delete resolved.apiKeyEnv;
+  return resolved;
 }

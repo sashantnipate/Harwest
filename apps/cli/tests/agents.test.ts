@@ -88,13 +88,15 @@ agentTest(
     const path = join(root, "agents", "helper.yaml");
     const agent = "name: helper\ninstructions: Help\n";
     const run = () => cli("run", "helper", "Hello", "--project", "render");
-    await writeFile(path, agent + "apiKeyEnv:\n  openai: TEST_AGENT_KEY\n");
+    await writeFile(path, agent + "apiKeyEnv: TEST_AGENT_KEY\n");
     expect(await run()).toMatchObject({
       provider: "openai", model: "sample-chat", text: "Hello back!",
     });
-    await writeFile(path, agent + "apiKeyEnv:\n  google: TEST_AGENT_KEY\n");
+    await writeFile(path, agent + "apiKeyEnv:\n  openai: TEST_AGENT_KEY\n");
+    expect((await run()).text).toBe("Hello back!");
+    await writeFile(path, agent);
     expect((await run()).error).toContain("Check TEST_WORKSPACE_KEY");
-    await writeFile(path, agent + "apiKeyEnv:\n  openai: invalid-name\n");
+    await writeFile(path, agent + "apiKeyEnv: invalid-name\n");
     expect((await run()).error).toContain("environment variable name");
   },
 );

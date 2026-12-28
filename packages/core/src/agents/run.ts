@@ -1,7 +1,7 @@
 import { HarwestError } from "../errors";
 import { generateText, type LanguageModel } from "ai";
 import { validateAgent, type Agent } from "./agent";
-import { resolveAgent, type Selection } from "./models";
+import { parseApiKeyEnv, resolveAgent, type Selection } from "./models";
 import { providerConfig } from "../providers/providers";
 
 function requestFailure(
@@ -67,13 +67,16 @@ export async function runAgent(
     options,
   );
 
+  const workspaceKeys = options.workspace?.apiKeyEnv;
+  const keys = workspaceKeys === undefined ? {} : parseApiKeyEnv(workspaceKeys);
+  const agentKeys = typeof apiKeyEnv === "string" ? { [provider]: apiKeyEnv } : apiKeyEnv;
   const {
     create,
     apiKey,
     baseURL,
     variable,
     name: label,
-  } = providerConfig(provider, { ...options.workspace?.apiKeyEnv, ...apiKeyEnv });
+  } = providerConfig(provider, { ...keys, ...agentKeys });
   if (!apiKey)
     throw new HarwestError(
       `Set ${variable} in your shell or .env to use ${label}.`,

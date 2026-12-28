@@ -55,9 +55,9 @@ test("compatible endpoints keep credentials separate and preserve model namespac
       expect(reply.text).toBe("OK");
     }
 
-    await runAgent({ ...agent, provider: "first" }, "Hello", {
+    await runAgent({ ...agent, provider: "first", apiKeyEnv: "FIRST_API_KEY" }, "Hello", {
       override: { provider: "second", model: agent.model },
-      workspace: { apiKeyEnv: { second: "MY_SECOND_KEY" } },
+      workspace: { apiKeyEnv: { Second: "MY_SECOND_KEY" } },
     });
     expect(calls).toEqual([
       "https://second.example/v1/models Bearer second-key list",

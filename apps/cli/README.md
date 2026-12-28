@@ -38,18 +38,22 @@ apiKeyEnv:
   google: MY_PERSONAL_GOOGLE_KEY
 ```
 
-Set `MY_PERSONAL_GOOGLE_KEY` to your key. An agent can also set `apiKeyEnv`.
-For example, `agents/helper.yaml` can inherit the workspace provider and model
-while selecting its own key whenever OpenAI is used.
+Set `MY_PERSONAL_GOOGLE_KEY` to your key. In `agents/helper.yaml`, use a single
+variable name for the agent's provider.
 
 ```yaml
 name: helper
 instructions: Be helpful.
-apiKeyEnv:
-  openai: MY_OPENAI_API_KEY
+provider: openai
+apiKeyEnv: MY_OPENAI_API_KEY
 ```
 
-For the selected provider, Harwest checks the agent mapping first, then the
+Omit `provider` to use the current workspace provider. The single key follows
+that default if you edit the workspace. Pin the provider as above to keep
+the key tied to OpenAI. A run override that switches providers skips the
+single key. Agents can also use the same per-provider mapping as workspaces.
+
+For the selected provider, Harwest checks the agent setting first, then the
 workspace mapping, then the provider's default variable name. If the chosen
 variable is empty or missing, the run stops. Review mappings
 and custom endpoints before running a workspace from someone else.
