@@ -21,31 +21,31 @@ const providers = {
   openai: {
     name: "OpenAI",
     baseURL: "https://api.openai.com/v1",
-    keys: ["OPENAI_API_KEY"],
+    key: "OPENAI_API_KEY",
     create: createOpenAI,
   },
   anthropic: {
     name: "Anthropic",
     baseURL: "https://api.anthropic.com/v1",
-    keys: ["ANTHROPIC_API_KEY"],
+    key: "ANTHROPIC_API_KEY",
     create: createAnthropic,
   },
   google: {
     name: "Google",
     baseURL: "https://generativelanguage.googleapis.com/v1beta",
-    keys: ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY"],
+    key: "GEMINI_API_KEY",
     create: createGoogle,
   },
   mistral: {
     name: "Mistral",
     baseURL: "https://api.mistral.ai/v1",
-    keys: ["MISTRAL_API_KEY"],
+    key: "MISTRAL_API_KEY",
     create: createMistral,
   },
   deepseek: {
     name: "DeepSeek",
     baseURL: "https://api.deepseek.com",
-    keys: ["DEEPSEEK_API_KEY"],
+    key: "DEEPSEEK_API_KEY",
     create: createCompatible,
   },
 };
@@ -54,13 +54,12 @@ export const providerNames = new Map(
   Object.entries(providers).map(([id, config]) => [id, config.name]),
 );
 
-const builtInKeys = new Set(
-  Object.values(providers).flatMap(({ keys }) => keys),
+const builtInKeys = new Map<string, string>(
+  Object.entries(providers).map(([id, { key }]) => [key, id] as const),
 );
 
 function customProvider(id: string) {
   const prefix = id.toUpperCase().replace(/[.-]/g, "_");
-  // Check the normalized name, including aliases such as GEMINI_API_KEY.
   const key = `${prefix}_API_KEY`;
   if (builtInKeys.has(key)) {
     throw new HarwestError(
@@ -92,18 +91,21 @@ function customProvider(id: string) {
   return {
     name: id,
     baseURL: url.href.replace(/\/+$/, ""),
-    keys: [key],
+    key,
     create: createCompatible,
   };
 }
 
-export function providerConfig(id: string) {
+export function providerConfig(id: string, apiKeyEnv?: Record<string, string>) {
   const config = Object.hasOwn(providers, id)
     ? providers[id as keyof typeof providers]
     : customProvider(id);
-  const apiKey = config.keys
-    .map((key) => process.env[key]?.trim())
-    .find(Boolean);
+  const variable = apiKeyEnv && Object.hasOwn(apiKeyEnv, id)
+    ? apiKeyEnv[id]!
+    : config.key;
+  const owner = builtInKeys.get(variable.toUpperCase());
+  if (owner && owner !== id)
+    throw new HarwestError("API key variable reserved for another provider.");
 
-  return { ...config, apiKey, variable: config.keys.join(" or ") };
+  return { ...config, apiKey: process.env[variable]?.trim(), variable };
 }

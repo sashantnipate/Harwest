@@ -76,6 +76,30 @@ agentTest(
 );
 
 agentTest(
+  "agent key overrides workspace key while inheriting OpenAI provider and model",
+  async ({ cli, cwd, setKey }) => {
+    setKey("");
+    await cli("init", "render");
+    const root = join(cwd, "render");
+    await writeFile(
+      join(root, "harwest.yaml"),
+      "defaultProvider: openai\ndefaultModel: sample-chat\napiKeyEnv:\n  openai: TEST_WORKSPACE_KEY\n",
+    );
+    const path = join(root, "agents", "helper.yaml");
+    const agent = "name: helper\ninstructions: Help\n";
+    const run = () => cli("run", "helper", "Hello", "--project", "render");
+    await writeFile(path, agent + "apiKeyEnv:\n  openai: TEST_AGENT_KEY\n");
+    expect(await run()).toMatchObject({
+      provider: "openai", model: "sample-chat", text: "Hello back!",
+    });
+    await writeFile(path, agent + "apiKeyEnv:\n  google: TEST_AGENT_KEY\n");
+    expect((await run()).error).toContain("Check TEST_WORKSPACE_KEY");
+    await writeFile(path, agent + "apiKeyEnv:\n  openai: invalid-name\n");
+    expect((await run()).error).toContain("environment variable name");
+  },
+);
+
+agentTest(
   "OpenAI requests use the selected model and redact authentication errors",
   async ({ cli, cwd, setKey }) => {
     expect((await cli("init", "render", "--provider", "OpenAI")).created).toBe(

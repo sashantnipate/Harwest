@@ -21,6 +21,19 @@ export function parseProvider(value: unknown): Provider | undefined {
   return provider;
 }
 
+export function parseApiKeyEnv(mapping: unknown): Record<string, string> {
+  if (!mapping || typeof mapping !== "object" || Array.isArray(mapping))
+    throw new HarwestError("Expected a provider mapping for apiKeyEnv.");
+  const apiKeyEnv: Record<string, string> = Object.create(null);
+  for (const [id, variable] of Object.entries(mapping)) {
+    const provider = parseProvider(id)!;
+    if (typeof variable !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(variable))
+      throw new HarwestError("Use an environment variable name in apiKeyEnv.");
+    apiKeyEnv[provider] = variable;
+  }
+  return apiKeyEnv;
+}
+
 export function selection(provider?: string, model?: string): Selection {
   let key = parseProvider(provider);
 

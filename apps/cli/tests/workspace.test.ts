@@ -34,12 +34,21 @@ for (const yaml of [
   "defaultModel: 42",
   "version: 2",
   "version: null",
+  "apiKeyEnv: []",
+  "apiKeyEnv: {google: invalid-name}",
 ]) {
   test("rejects invalid workspace " + yaml, async () => {
     await writeFile("harwest.yaml", yaml);
     await expect(workspaceDefaults(root)).rejects.toThrow();
   });
 }
+
+test("workspace reads API key variable names by provider", async () => {
+  await writeFile("harwest.yaml", "apiKeyEnv:\n  Google: MY_PERSONAL_KEY");
+  expect(await workspaceDefaults(root)).toMatchObject({
+    apiKeyEnv: { google: "MY_PERSONAL_KEY" },
+  });
+});
 
 test("legacy combined IDs load without rewriting the workspace", async () => {
   const yaml = "defaultModel: openai/example";

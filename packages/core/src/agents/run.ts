@@ -24,10 +24,10 @@ function requestFailure(
   return new HarwestError(`${label} request failed${detail}. ${hint}`);
 }
 
-export type ExecutableAgent = Required<Agent>;
+export type ExecutableAgent = Agent & { provider: string; model: string };
 
 interface RunOptions {
-  workspace?: Selection;
+  workspace?: Selection & { apiKeyEnv?: Record<string, string> };
   override?: Selection;
 }
 
@@ -36,7 +36,7 @@ function prepareAgent(
   prompt: string,
   options: RunOptions,
 ): ExecutableAgent {
-  const { name, provider, model, instructions } = resolveAgent(
+  const { name, provider, model, instructions, apiKeyEnv } = resolveAgent(
     validateAgent(input),
     options.workspace,
     options.override,
@@ -52,7 +52,7 @@ function prepareAgent(
       `Set a model for ${provider} in the agent YAML or use --model <id>.`,
     );
 
-  return { name, provider, model, instructions };
+  return { name, provider, model, instructions, apiKeyEnv };
 }
 
 /** Resolve settings before reading credentials or sending a prompt. */
@@ -61,7 +61,7 @@ export async function runAgent(
   prompt: string,
   options: RunOptions = {},
 ) {
-  const { name, provider, model, instructions } = prepareAgent(
+  const { name, provider, model, instructions, apiKeyEnv } = prepareAgent(
     input,
     prompt,
     options,
@@ -73,7 +73,7 @@ export async function runAgent(
     baseURL,
     variable,
     name: label,
-  } = providerConfig(provider);
+  } = providerConfig(provider, { ...options.workspace?.apiKeyEnv, ...apiKeyEnv });
   if (!apiKey)
     throw new HarwestError(
       `Set ${variable} in your shell or .env to use ${label}.`,
