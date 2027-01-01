@@ -3,6 +3,25 @@ import { writeFile } from "node:fs/promises";
 import { agentTest } from "./agent-fixture";
 import { join } from "node:path";
 
+agentTest(".env fills only missing credentials", async ({ cli, cwd }) => {
+  expect((await cli("init", "demo")).created).toBe(true);
+  const path = join(cwd, "demo", "agents", "writer.yaml");
+  const agent = "name: writer\ninstructions: Test\nprovider: openai\nmodel: example\n";
+  const run = () => cli("run", "writer", "Hello", "--project", "demo");
+
+  await writeFile(path, agent + "apiKeyEnv: HARWEST_TEST_FILE_KEY\n");
+  expect((await run()).error).toContain("Set HARWEST_TEST_FILE_KEY");
+
+  await writeFile(
+    join(cwd, ".env"),
+    "HARWEST_TEST_FILE_KEY=direct-test-key\nTEST_AGENT_KEY=invalid\n",
+  );
+  expect((await run()).text).toBe("Hello back!");
+
+  await writeFile(path, agent + "apiKeyEnv: TEST_AGENT_KEY\n");
+  expect((await run()).text).toBe("Hello back!");
+});
+
 agentTest(
   "init preserves defaults and agents inherit them without copying",
   async ({ cli, cwd }) => {
