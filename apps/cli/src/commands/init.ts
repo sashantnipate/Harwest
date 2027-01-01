@@ -1,5 +1,8 @@
-import { HarwestError, selection } from "@harwest/core";
+import { selection } from "@harwest/core";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import type { Options } from "../options";
 import { gold as heading, logger, projectFlag } from "../ui/logger";
 import { interactive, prompts } from "../ui/prompts";
 import { initializeProject } from "../project/initialize";
@@ -22,7 +25,7 @@ async function showResult(config: string, created: boolean) {
   if (created && stdout.columns >= 32) {
     for (const frame of ["·", "✧", "✦", "✧", "·", "✓"]) {
       stdout.write(`\r\x1b[2K  ${gold}${frame}${reset} Project ready`);
-      await Bun.sleep(75);
+      await sleep(75);
     }
     stdout.write("\r\x1b[2K");
   }
@@ -31,23 +34,16 @@ async function showResult(config: string, created: boolean) {
   console.log(`  ${dim}└─${reset} agents/\n`);
 }
 
-export async function init(
-  args: string[],
-  json = false,
-  provider?: string,
-  model?: string,
-) {
-  if (args.length > 1) throw new HarwestError("Usage: harwest init [name]");
-  if (args.length) projectName(args[0]);
+export async function init(name: string | undefined, { json, provider, model }: Options) {
+  if (name !== undefined) projectName(name);
   if (!json) {
     welcome(true);
     if (interactive())
       console.log(
-        `\n  ${heading("┌  Creating project")}${args[0] ? "  " + args[0] : ""}\n  │`,
+        `\n  ${heading("┌  Creating project")}${name ? "  " + name : ""}\n  │`,
       );
   }
   ({ provider, model } = selection(provider, model));
-  let name = args[0];
   if (
     !json &&
     (!name ||
@@ -62,10 +58,7 @@ export async function init(
             "[" + defaultProject + "]",
           )) || defaultProject,
         );
-      if (
-        interactive() &&
-        !(await Bun.file(join(name, "harwest.yaml")).exists())
-      ) {
+      if (interactive() && !existsSync(join(name, "harwest.yaml"))) {
         provider ??= await ui.provider("Default provider");
         if (provider && !model) {
           model = await ui.model(provider, undefined, "Default model");

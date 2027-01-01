@@ -50,12 +50,17 @@ test("workspace reads API key variable names by provider", async () => {
   });
 });
 
-test("legacy combined IDs load without rewriting the workspace", async () => {
-  const yaml = "defaultModel: openai/example";
+test("a model prefix cannot replace the default provider", async () => {
+  await writeFile("harwest.yaml", "defaultModel: openai/example");
+  await expect(workspaceDefaults(root)).rejects.toThrow("Set defaultProvider");
+});
+
+test("workspace model IDs stay literal", async () => {
+  const yaml = "defaultProvider: openai\ndefaultModel: team/example";
   await writeFile("harwest.yaml", yaml);
   expect(await workspaceDefaults(root)).toEqual({
     provider: "openai",
-    model: "example",
+    model: "team/example",
   });
   expect(await Bun.file("harwest.yaml").text()).toBe(yaml);
 });

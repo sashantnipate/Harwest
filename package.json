@@ -10,9 +10,12 @@
   "scripts": {
     "cli": "bun run apps/cli/src/index.ts",
     "harwest": "bun run apps/cli/src/index.ts",
+    "build": "bun build apps/cli/src/index.ts --target=node --outfile=dist/harwest.mjs",
+    "pack:cli": "bun run build && bun scripts/package-cli.ts && npm pack ./dist --pack-destination ./dist --offline --ignore-scripts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "check": "bun run typecheck && bun test"
+    "check:compat": "bun run pack:cli && bun scripts/check-compatibility.ts",
+    "check": "bun run typecheck && bun test && bun run check:compat"
   },
   "devDependencies": {
     "@types/bun": "1.5.0",

@@ -1,9 +1,9 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 import { runCli } from "./cli";
 import { handleError } from "./errors/handler";
 
 try {
-  await runCli(Bun.argv.slice(2));
+  await runCli(process.argv.slice(2));
 } catch (error) {
   handleError(error);
 }

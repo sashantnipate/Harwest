@@ -1,17 +1,46 @@
 import { parseArgs } from "node:util";
 import { HarwestError } from "@harwest/core";
 
+const workspaceCommands = ["create", "list", "run"];
+const modelCommands = ["init", "create", "run"];
+
+function textOption(commands: string[], hint: string, description: string) {
+  return { type: "string", commands, hint, description } as const;
+}
+
 const options = {
-  json: { type: "boolean", default: false },
-  project: { type: "string" },
-  provider: { type: "string" },
-  instructions: { type: "string" },
-  model: { type: "string" },
+  project: textOption(workspaceCommands, "folder", "Choose a workspace"),
+  provider: textOption(modelCommands, "name", "Select a provider"),
+  model: textOption(modelCommands, "id", "Override the model"),
+  instructions: textOption(["create"], "text", "Set agent instructions"),
+  json: { type: "boolean", commands: ["init", ...workspaceCommands], description: "Output JSON" },
+  help: { type: "boolean", short: "h", commands: null, description: "Show help" },
 } as const;
 
-export function parseOptions(args: string[], usage: string) {
+function supported(command?: string) {
+  return Object.entries(options).filter(
+    ([, option]) => !command || !option.commands || option.commands.includes(command),
+  );
+}
+
+export function optionLabels(command?: string) {
+  return supported(command).map(([name, option]) => ({
+    label: option.type === "string" ? `--${name} <${option.hint}>` : `--${name}`,
+    description: option.description,
+  }));
+}
+
+export type Options = ReturnType<typeof parseOptions>["values"];
+
+export function parseOptions(args: string[], command: string, usage: string) {
   try {
-    return parseArgs({ args, allowPositionals: true, options });
+    const allowed = Object.fromEntries(supported(command));
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: allowed as typeof options,
+    });
+    return { positionals, values: { ...values, json: values.json ?? false } };
   } catch {
     throw new HarwestError(usage);
   }

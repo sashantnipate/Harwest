@@ -1,10 +1,8 @@
 import { listAgents, workspace } from "../project/scaffold";
 import { dim, gold, logger, projectFlag } from "../ui/logger";
+import type { Options } from "../options";
 
-export async function listWorkspaceAgents(
-  project: string | undefined,
-  json: boolean,
-) {
+export async function listWorkspaceAgents({ project, json }: Options) {
   const root = workspace(project);
   const agents = await listAgents(root);
   if (json) {

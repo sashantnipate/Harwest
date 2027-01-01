@@ -1,31 +1,25 @@
-import { HarwestError, agentSelection, resolveAgent } from "@harwest/core";
+import { HarwestError, parseAgent, resolveAgent, selection } from "@harwest/core";
 import { workspaceDefaults } from "../../project/initialize";
 import { createAgentFile, workspace } from "../../project/scaffold";
 import { dim, gold, logger, projectFlag } from "../../ui/logger";
 import { showAgentHeader } from "../../ui/mascot";
 import { interactive, prompts } from "../../ui/prompts";
+import type { Options } from "../../options";
 
-export const agentUsage =
-  'Usage: harwest create agent [name] [--provider name] [--model id] [--instructions "text"] [--project name]';
 const defaultInstructions = "You are a helpful assistant.";
 
 export async function createAgent(
   name: string | undefined,
-  options: {
-    project?: string;
-    instructions?: string;
-    provider?: string;
-    model?: string;
-    json: boolean;
-  },
+  options: Options,
+  usage: string,
 ) {
   const prompt = !options.json && interactive();
-  if (!name && !prompt) throw new HarwestError(agentUsage);
+  if (!name && !prompt) throw new HarwestError(usage);
 
   const root = workspace(options.project);
   const fallback = await workspaceDefaults(root);
   let { instructions } = options;
-  let { provider, model } = agentSelection(options, fallback.provider);
+  let { provider, model } = selection(options.provider, options.model);
 
   if (prompt) {
     const title = name ? `Create agent · ${name}` : "Create agent";
@@ -46,7 +40,6 @@ export async function createAgent(
         const inherited =
           active === fallback.provider ? fallback.model : undefined;
         model = await ui.model(active, inherited);
-        ({ provider, model } = agentSelection({ provider, model }, active));
       }
       instructions ??=
         (await ui.ask(
@@ -62,14 +55,14 @@ export async function createAgent(
   // still follow workspace changes.
   if (model !== undefined) provider ??= fallback.provider;
 
-  const agent = {
+  const agent = parseAgent({
     name: name ?? "",
     instructions: instructions ?? defaultInstructions,
     provider,
     model,
-  };
-  const path = await createAgentFile(agent, root);
+  });
   const effective = resolveAgent(agent, fallback);
+  const path = await createAgentFile(agent, root);
 
   if (options.json)
     return console.log(

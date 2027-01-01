@@ -1,5 +1,40 @@
 import { test, expect, spyOn } from "bun:test";
 import { modelPrompt } from "../src/ui/model-prompt";
+import { editLine } from "../src/ui/line-editor";
+import { providerChoices } from "../src/ui/prompts";
+
+test("the first provider choice skips setup or inherits the workspace", () => {
+  const choices = providerChoices();
+  expect(choices.map((item) => item.title)).toEqual([
+    "Skip",
+    "OpenAI",
+    "Anthropic",
+    "Google",
+    "Mistral",
+    "Other OpenAI-compatible provider",
+  ]);
+  expect(choices.map((item) => item.id)).toEqual([
+    undefined,
+    "openai",
+    "anthropic",
+    "google",
+    "mistral",
+    undefined,
+  ]);
+  expect(providerChoices("google")[0]).toEqual({
+    title: "Use workspace default (Google)",
+    id: undefined,
+  });
+});
+
+test("Backspace edits the character left of the cursor and stops at the start", () => {
+  const text = [..."rendxer"];
+  const cursor = editLine(text, 5, "\x7f", { name: "backspace" });
+  expect(cursor).toBe(4);
+  expect(text.join("")).toBe("render");
+  expect(editLine(text, 0, "\b", { name: "backspace" })).toBe(0);
+  expect(text.join("")).toBe("render");
+});
 
 async function* keys(...names: string[]) {
   for (const name of names)

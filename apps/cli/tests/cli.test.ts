@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { cliCommand } from "./cli-command";
+import { version } from "../package.json";
 
 // Allow for cold Bun startup on CI while bounding each child process.
 function run(cwd: string, ...args: string[]) {
@@ -10,7 +12,7 @@ function run(cwd: string, ...args: string[]) {
 
 function runWithInput(cwd: string, input: string, ...args: string[]) {
   const proc = Bun.spawnSync(
-    [process.execPath, join(import.meta.dir, "../src/index.ts"), ...args],
+    [...cliCommand(), ...args],
     { cwd, timeout: 10000, stdin: Buffer.from(input) },
   );
   return {
@@ -20,6 +22,12 @@ function runWithInput(cwd: string, input: string, ...args: string[]) {
   };
 }
 
+test("the CLI reports the package version", () => {
+  const result = run(import.meta.dir, "--version");
+  expect(result.code).toBe(0);
+  expect(result.out.trim()).toBe(version);
+});
+
 test("piped output is plain and preview rejects obsolete image paths", () => {
   const cwd = import.meta.dir;
   const preview = run(cwd, "preview").out;
@@ -27,6 +35,20 @@ test("piped output is plain and preview rejects obsolete image paths", () => {
   expect(preview).not.toContain("\x1b");
   expect(run(cwd, "preview", "missing.png").code).toBe(1);
   expect(run(cwd, "--help").out).toStartWith("Usage: harwest");
+}, 30_000);
+
+test("subcommand help and parsing use the same flags", () => {
+  const list = run(import.meta.dir, "list", "agents", "-h");
+  expect(list.code).toBe(0);
+  expect(list.out).toContain("--project");
+  expect(list.out).not.toContain("--model");
+  const invalid = run(import.meta.dir, "list", "agents", "--model", "demo");
+  expect(invalid.code).toBe(1);
+  expect(invalid.err.trim()).toBe(list.out.trim());
+
+  const create = run(import.meta.dir, "create", "agent", "--help");
+  expect(create.out).toContain("--instructions");
+  expect(run(import.meta.dir, "list", "agents", "--", "--help").code).toBe(1);
 }, 30_000);
 
 test("invalid commands and arguments report errors on stderr", () => {

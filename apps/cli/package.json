@@ -12,6 +12,8 @@
     "harwest": "./src/index.ts"
   },
   "dependencies": {
-    "@harwest/core": "workspace:*"
+    "@harwest/core": "workspace:*",
+    "string-width": "8",
+    "yaml": "2"
   }
 }

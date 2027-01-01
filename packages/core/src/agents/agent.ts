@@ -1,5 +1,6 @@
 import { HarwestError } from "../errors";
-import { parseApiKeyEnv, parseKeyVariable, selection } from "./models";
+import { parseApiKeyEnv, parseKeyVariable } from "./credentials";
+import { selection } from "./models";
 
 export interface Agent {
   name: string;
@@ -21,7 +22,7 @@ export function validateName(name: string) {
   }
 }
 
-export function validateAgent(value: unknown): Agent {
+export function parseAgent(value: unknown): Readonly<Agent> {
   const agent = value as Partial<Agent> | null;
 
   if (typeof agent?.name !== "string") {
@@ -34,22 +35,19 @@ export function validateAgent(value: unknown): Agent {
     throw new HarwestError("Instructions cannot be empty.");
   }
 
-  return {
+  const { provider, model } = selection(agent.provider, agent.model);
+  let keys = agent.apiKeyEnv;
+  if (keys !== undefined) {
+    keys = typeof keys === "string"
+      ? parseKeyVariable(keys)
+      : Object.freeze(parseApiKeyEnv(keys));
+  }
+
+  return Object.freeze({
     name: agent.name,
     instructions: agent.instructions,
-    provider: agent.provider,
-    model: agent.model,
-    ...(agent.apiKeyEnv === undefined
-      ? {}
-      : {
-          apiKeyEnv: typeof agent.apiKeyEnv === "string"
-            ? parseKeyVariable(agent.apiKeyEnv)
-            : parseApiKeyEnv(agent.apiKeyEnv),
-        }),
-  };
-}
-
-export function parseAgent(value: unknown) {
-  const agent = validateAgent(value);
-  return { ...agent, ...selection(agent.provider, agent.model) };
+    provider,
+    model,
+    apiKeyEnv: keys,
+  });
 }
