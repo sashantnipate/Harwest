@@ -11,7 +11,9 @@ credentials, model selection and execution.
 | `errors.ts` | Defines errors suitable for CLI output. |
 | `index.ts` | Exports the functions used by the CLI. |
 | `agents/agent.ts` | Validates agent names and instructions. |
-| `agents/models.ts` | Resolves the provider and model from workspace, agent and run settings. |
+| `agents/models.ts` | Validates provider names and literal model IDs. |
+| `agents/resolve.ts` | Applies workspace, agent and run settings. |
+| `agents/credentials.ts` | Validates credential variable names and mappings. |
 | `providers/providers.ts` | Configures API endpoints, credentials and AI SDK clients. |
 | `agents/run.ts` | Sends one prompt and returns text, elapsed time and token counts. |
 | `catalog/catalog.ts` | Lists public text models from Vercel AI Gateway for the picker and exposes provider discovery separately. |
@@ -25,14 +27,15 @@ flowchart LR
   Catalog --> HTTP[catalog-http.ts]
   HTTP --> Public[Vercel AI Gateway public catalog]
   CLI -->|Run an agent| Run[run.ts]
-  Run --> Agent[agent.ts]
-  Run --> Models[models.ts]
+  Run --> Resolve[resolve.ts]
+  Resolve --> Agent[agent.ts]
+  Resolve --> Models[models.ts]
   Run --> Providers[providers.ts]
   Providers --> SDK[AI SDK client]
 ```
 
 A run uses the model flag, agent model or matching workspace model, in that
-order. There is no built-in model fallback. Older combined IDs still load.
+order. There is no built-in model fallback. Set the provider separately.
 
 See the [CLI guide](../../apps/cli/README.md) for environment variables.
 Run `bun test packages/core apps/cli/tests` for local tests with mocked API calls.

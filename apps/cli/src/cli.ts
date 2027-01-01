@@ -1,147 +1,94 @@
 import { HarwestError } from "@harwest/core";
-import { parseOptions } from "./options";
-import { listWorkspaceAgents } from "./commands/list";
-import { runWorkspaceAgent } from "./commands/run";
 import { version } from "../package.json";
-import { agentUsage, createAgent } from "./commands/create/agent";
+import { createAgent } from "./commands/create/agent";
 import { init } from "./commands/init";
+import { listWorkspaceAgents } from "./commands/list";
 import { preview } from "./commands/preview";
-import { dim, gold, invocation } from "./ui/logger";
-import { supportsColor } from "./ui/mascot";
-import { harwestSprite } from "./ui/sprite";
+import { runWorkspaceAgent } from "./commands/run";
+import { optionLabels, parseOptions, type Options } from "./options";
+import { printHelp } from "./ui/help";
 
-const commandUsage: Record<string, string> = {
-  init: "Usage: harwest init [name] [--provider name] [--model id]",
-  create: agentUsage,
-  list: "Usage: harwest list agents [--project name]",
-  run: 'Usage: harwest run <name> "message" [--provider name] [--model id] [--project name]',
-};
-
-export async function runCli(argv: string[]) {
-  const [command, ...args] = argv;
-  if (!command || command === "--help" || command === "-h") {
-    return printHelp();
-  }
-  if (command === "--version" || command === "-v") {
-    return console.log(version);
-  }
-
-  // Preview handles its own arguments.
-  if (command === "preview") {
-    return preview(args);
-  }
-
-  if (!Object.hasOwn(commandUsage, command)) {
-    throw new HarwestError(
-      `Unknown command: ${command}\nRun harwest --help for available commands.`,
-    );
-  }
-  const usage = commandUsage[command]!;
-  const [firstArg, secondArg] = args;
-  const wantsAgentHelp =
-    command === "create" && firstArg === "agent" && secondArg === "--help";
-
-  // Handle help before parsing flags so it also works after `create agent`.
-  if (firstArg === "--help" || firstArg === "-h" || wantsAgentHelp) {
-    return console.log(usage);
-  }
-
-  const { values, positionals } = parseOptions(args, usage);
-  const { project, instructions, provider, model, json } = values;
-
-  // The parser accepts the shared flags. Each command supports a subset.
-  const supportsModelSelection = ["init", "create", "run"].includes(command);
-  const hasModelSelection = provider !== undefined || model !== undefined;
-  if (hasModelSelection && !supportsModelSelection) {
-    throw new HarwestError(usage);
-  }
-  if (instructions !== undefined && command !== "create") {
-    throw new HarwestError(usage);
-  }
-
-  switch (command) {
-    case "init":
-      if (project !== undefined) {
-        throw new HarwestError(usage);
-      }
-      return init(positionals, json, provider, model);
-
-    case "create": {
-      const [subcommand, agentName] = positionals;
-      if (subcommand !== "agent" || positionals.length > 2) {
-        throw new HarwestError(usage);
-      }
-      return createAgent(agentName, values);
-    }
-
-    case "list": {
-      const [subcommand] = positionals;
-      if (subcommand !== "agents" || positionals.length !== 1) {
-        throw new HarwestError(usage);
-      }
-      return listWorkspaceAgents(project, json);
-    }
-
-    case "run": {
-      const [agentName, message] = positionals;
-      if (!agentName || !message || positionals.length !== 2) {
-        throw new HarwestError(usage);
-      }
-      return runWorkspaceAgent(agentName, message, values);
-    }
-
-    default:
-      throw new HarwestError(usage);
-  }
+interface Command {
+  name: string;
+  subcommand?: string;
+  args?: string;
+  description: string;
+  execute(args: string[], options: Options, usage: string): void | Promise<void>;
 }
 
-function printHelp() {
-  const color = supportsColor();
-  const heading = color
-    ? gold("HARWEST") + "   " + dim("v" + version)
-    : "Usage: harwest <command>  v" + version;
-  const lines = [
-    heading,
-    "",
-    gold("Workspace"),
-    "  init [name]           Start a project",
-    "  preview               Show the mascot",
-    gold("Agents"),
-    "  create agent [name]   Write an agent",
-    "  list agents           Show names and models",
-    "  run <name> <message>  Get a reply",
-    "",
-    gold("Options"),
-    "  --project <folder>    Choose a workspace",
-    "  --provider <name>     Select a provider",
-    "  --model <id>          Override the model",
-    "  --json                Output JSON",
-    "",
-    dim("Try  ") + gold(invocation + " init render"),
-  ];
-  const columns = process.stdout.columns;
-  if (color && columns >= 90) {
-    const mascotRows = harwestSprite().split("\n");
-    const length = Math.max(lines.length, mascotRows.length);
-    const sideBySide = Array.from({ length }, (_, index) => {
-      const line = lines[index] ?? "";
-      const mascotRow = mascotRows[index] ?? "";
-      // Color codes take up bytes but occupy no columns on screen.
-      const visibleWidth = Bun.stringWidth(Bun.stripANSI(mascotRow));
-      const padding = " ".repeat(40 - visibleWidth);
-      return `  ${mascotRow}${padding}${line}`;
-    });
-    console.log(sideBySide.join("\n"));
-    return;
+const commands: Command[] = [
+  {
+    name: "init",
+    args: "[name]",
+    description: "Start a project",
+    execute(args, options, usage) {
+      if (args.length > 1) throw new HarwestError(usage);
+      return init(args[0], options);
+    },
+  },
+  {
+    name: "preview",
+    description: "Show the mascot",
+    execute: preview,
+  },
+  {
+    name: "create",
+    subcommand: "agent",
+    args: "[name]",
+    description: "Write an agent",
+    execute(args, options, usage) {
+      if (args.length > 1) throw new HarwestError(usage);
+      return createAgent(args[0], options, usage);
+    },
+  },
+  {
+    name: "list",
+    subcommand: "agents",
+    description: "Show names and models",
+    execute(args, options, usage) {
+      if (args.length) throw new HarwestError(usage);
+      return listWorkspaceAgents(options);
+    },
+  },
+  {
+    name: "run",
+    args: "<name> <message>",
+    description: "Get a reply",
+    execute(args, options, usage) {
+      const [name, message] = args;
+      if (!name || !message || args.length !== 2) throw new HarwestError(usage);
+      return runWorkspaceAgent(name, message, options);
+    },
+  },
+];
+
+function title({ name, subcommand, args }: Command) {
+  return [name, subcommand, args].filter(Boolean).join(" ");
+}
+
+export async function runCli([name, ...args]: string[]) {
+  if (!name || name === "--help" || name === "-h") {
+    const rows = commands.map(command => ({
+      title: title(command),
+      description: command.description,
+    }));
+    return printHelp(rows);
+  }
+  if (name === "--version" || name === "-v") return console.log(version);
+
+  const command = commands.find(command => command.name === name);
+  if (!command) {
+    throw new HarwestError(
+      `Unknown command: ${name}\nRun harwest --help for available commands.`,
+    );
   }
 
-  if (color && process.stdout.rows >= 38) {
-    console.log(harwestSprite(columns));
+  const flags = optionLabels(name).map(({ label }) => `[${label}]`);
+  const usage = ["Usage: harwest", title(command), ...flags].join(" ");
+  const { values, positionals } = parseOptions(args, name, usage);
+  if (command.subcommand && (!values.help || positionals.length)) {
+    if (positionals.shift() !== command.subcommand) throw new HarwestError(usage);
   }
-  // Reduce the space between help columns on narrow terminals.
-  const displayLines =
-    columns < 48
-      ? lines.map((line) => line.replace(/ {2,}(?=\S)/g, "  "))
-      : lines;
-  console.log(displayLines.join("\n"));
+  if (values.help) return console.log(usage);
+  return command.execute(positionals, values, usage);
 }

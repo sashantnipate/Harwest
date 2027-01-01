@@ -13,8 +13,18 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
+      - name: Set up pnpm and Yarn on the Linux runner
+        if: runner.os == 'Linux'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/harwest-tools" --ignore-scripts --no-audit --no-fund pnpm@10 @yarnpkg/cli-dist@4
+          echo "$RUNNER_TEMP/harwest-tools/node_modules/.bin" >> "$GITHUB_PATH"
       - run: bun run check
+        env:
+          HARWEST_ALL_MANAGERS: ${{ runner.os == 'Linux' }}

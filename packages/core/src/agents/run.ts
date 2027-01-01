@@ -1,7 +1,9 @@
 import { HarwestError } from "../errors";
 import { generateText, type LanguageModel } from "ai";
-import { validateAgent, type Agent } from "./agent";
-import { parseApiKeyEnv, resolveAgent, type Selection } from "./models";
+import type { Agent } from "./agent";
+import { parseApiKeyEnv } from "./credentials";
+import type { Selection } from "./models";
+import { resolveAgent } from "./resolve";
 import { providerConfig } from "../providers/providers";
 
 function requestFailure(
@@ -37,7 +39,7 @@ function prepareAgent(
   options: RunOptions,
 ): ExecutableAgent {
   const { name, provider, model, instructions, apiKeyEnv } = resolveAgent(
-    validateAgent(input),
+    input,
     options.workspace,
     options.override,
   );

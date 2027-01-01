@@ -1,3 +1,4 @@
+import stringWidth from "string-width";
 import { editLine } from "./line-editor";
 import { select, cancelled } from "./menu";
 import { modelPrompt } from "./model-prompt";
@@ -73,13 +74,13 @@ export function prompts() {
       const available = Math.max(1, (stdout.columns || 80) - 7);
       let start = Math.max(0, cursor - available);
       let end = Math.min(text.length, start + available);
-      while (Bun.stringWidth(text.slice(start, cursor).join("")) > available)
+      while (stringWidth(text.slice(start, cursor).join("")) > available)
         start++;
-      while (Bun.stringWidth(text.slice(start, end).join("")) > available)
+      while (stringWidth(text.slice(start, end).join("")) > available)
         end--;
       const left = text.slice(start, cursor).join("");
       const right = text.slice(cursor, end).join("");
-      const back = Bun.stringWidth(right);
+      const back = stringWidth(right);
       stdout.write(
         `\r\x1b[2K${prefix}${left}${right}` + (back ? `\x1b[${back}D` : ""),
       );

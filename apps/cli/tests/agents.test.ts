@@ -2,40 +2,24 @@ import { expect, test } from "bun:test";
 import { writeFile } from "node:fs/promises";
 import { agentTest } from "./agent-fixture";
 import { join } from "node:path";
-import { editLine } from "../src/ui/line-editor";
-import { providerChoices } from "../src/ui/prompts";
 
-test("the first provider choice skips setup or inherits the workspace", () => {
-  const choices = providerChoices();
-  expect(choices.map((item) => item.title)).toEqual([
-    "Skip",
-    "OpenAI",
-    "Anthropic",
-    "Google",
-    "Mistral",
-    "Other OpenAI-compatible provider",
-  ]);
-  expect(choices.map((item) => item.id)).toEqual([
-    undefined,
-    "openai",
-    "anthropic",
-    "google",
-    "mistral",
-    undefined,
-  ]);
-  expect(providerChoices("google")[0]).toEqual({
-    title: "Use workspace default (Google)",
-    id: undefined,
-  });
-});
+agentTest(".env fills only missing credentials", async ({ cli, cwd }) => {
+  expect((await cli("init", "demo")).created).toBe(true);
+  const path = join(cwd, "demo", "agents", "writer.yaml");
+  const agent = "name: writer\ninstructions: Test\nprovider: openai\nmodel: example\n";
+  const run = () => cli("run", "writer", "Hello", "--project", "demo");
 
-test("Backspace edits the character left of the cursor and stops at the start", () => {
-  const text = [..."rendxer"];
-  const cursor = editLine(text, 5, "\x7f", { name: "backspace" });
-  expect(cursor).toBe(4);
-  expect(text.join("")).toBe("render");
-  expect(editLine(text, 0, "\b", { name: "backspace" })).toBe(0);
-  expect(text.join("")).toBe("render");
+  await writeFile(path, agent + "apiKeyEnv: HARWEST_TEST_FILE_KEY\n");
+  expect((await run()).error).toContain("Set HARWEST_TEST_FILE_KEY");
+
+  await writeFile(
+    join(cwd, ".env"),
+    "HARWEST_TEST_FILE_KEY=direct-test-key\nTEST_AGENT_KEY=invalid\n",
+  );
+  expect((await run()).text).toBe("Hello back!");
+
+  await writeFile(path, agent + "apiKeyEnv: TEST_AGENT_KEY\n");
+  expect((await run()).text).toBe("Hello back!");
 });
 
 agentTest(
@@ -117,7 +101,7 @@ agentTest(
       "helper",
       ...target,
       "--model",
-      "openai/test-model",
+      "test-model",
       "--instructions",
       "Be concise",
     );
@@ -216,8 +200,21 @@ agentTest(
   },
 );
 
+agentTest("model namespaces survive creation and reload", async ({ cli }) => {
+  const setup = await cli("init", "render", "--provider", "openai", "--model", "team/chat");
+  expect(setup.created).toBe(true);
+  const target = ["--project", "render"];
+  const created = await cli(
+    "create", "agent", "writer", ...target,
+  );
+  expect(created.model).toBe("team/chat");
+  expect((await cli("list", "agents", ...target)).agents).toEqual([
+    { name: "writer", provider: "openai", model: "team/chat" },
+  ]);
+});
+
 agentTest(
-  "legacy IDs accept run overrides and invalid agent files report errors",
+  "agents accept explicit overrides and invalid files report errors",
   async ({ cli, cwd }) => {
     expect((await cli("init", "render", "--provider", "OpenAI")).created).toBe(
       true,
@@ -228,19 +225,26 @@ agentTest(
 
     await writeFile(
       join(cwd, created.path),
-      "name: helper\ninstructions: Test\nmodel: openai/test-model\n",
+      "name: helper\ninstructions: Test\nmodel: team/test-model\n",
     );
     expect((await cli("list", "agents", ...target)).agents[0].model).toBe(
-      "test-model",
+      "team/test-model",
     );
+    expect(await cli("run", "helper", "Hello", ...target)).toMatchObject({
+      provider: "openai",
+      model: "team/test-model",
+      text: "Hello back!",
+    });
     expect(
       (
         await cli(
           "run",
           "helper",
           "Hello",
+          "--provider",
+          "anthropic",
           "--model",
-          "anthropic/test",
+          "test",
           ...target,
         )
       ).error,

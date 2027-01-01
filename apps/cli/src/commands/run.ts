@@ -1,4 +1,6 @@
 import { runAgent } from "@harwest/core";
+import { stripVTControlCharacters } from "node:util";
+import type { Options } from "../options";
 import { workspaceDefaults } from "../project/initialize";
 import { loadAgent, workspace } from "../project/scaffold";
 import { dim, gold } from "../ui/logger";
@@ -6,12 +8,7 @@ import { dim, gold } from "../ui/logger";
 export async function runWorkspaceAgent(
   agentName: string,
   message: string,
-  options: {
-    project?: string;
-    provider?: string;
-    model?: string;
-    json: boolean;
-  },
+  options: Options,
 ) {
   const { project, provider, model, json } = options;
   const root = workspace(project);
@@ -32,5 +29,5 @@ export async function runWorkspaceAgent(
     const details = dim(`${result.model} · ${result.durationMs} ms`);
     console.log(`\n  ${gold(result.agent)}  ${details}\n`);
   }
-  console.log(Bun.stripANSI(result.text));
+  console.log(stripVTControlCharacters(result.text));
 }

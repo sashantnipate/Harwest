@@ -93,7 +93,8 @@ and set `DEEPSEEK_API_KEY`.
 ## Files and commands
 
 - `init` prompts for a folder. Enter accepts `Harwest`, or use `./` for the current directory. Setup preserves existing files.
-- New workspaces use schema version 1. Unversioned files and combined provider/model IDs load without rewriting YAML. Unsupported versions are rejected. A workspace starts with `harwest.yaml` and `agents/`. Each agent lives in `agents/<name>.yaml`. Keep the name in sync with its filename. Changes take effect on the next command.
+- New workspaces use schema version 1. Unversioned files still load. Unsupported versions are rejected. A workspace starts with `harwest.yaml` and `agents/`. Each agent lives in `agents/<name>.yaml`. Keep the name in sync with its filename. Changes take effect on the next command.
+- Model IDs are literal. Replace legacy `model: openai/gpt-4o` with separate `provider: openai` and `model: gpt-4o` fields. In `harwest.yaml`, use `defaultProvider` and `defaultModel`. Keep slashes that belong to the actual model ID.
 - `--project` selects a child folder. Without it the CLI checks the current directory, then the default and legacy workspace folders.
 - `--json` on init, create, list or run skips prompts and artwork. Pass an agent name to create. Success goes to stdout and errors to stderr with a nonzero exit code.
 - `preview` shows the pixel mascot.

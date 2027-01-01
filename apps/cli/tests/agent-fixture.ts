@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { cliCommand } from "./cli-command";
 
 // Only these tests need a separate process to exercise SDK transport and CLI output.
 interface TestWorkspace {
@@ -20,10 +21,11 @@ export function agentTest(
       const cwd = await mkdtemp(join(tmpdir(), "harwest-run-"));
       // Intercept the SDK transport in the child process. No network calls or real credentials.
       try {
-        const preload = join(cwd, "mock-provider.js");
+        const preload = join(cwd, "mock-provider.mjs");
         await writeFile(
           preload,
           `
+    import { writeFile } from "node:fs/promises";
     globalThis.fetch = async (url, options) => {
       if (String(url) === "https://api.openai.com/v1/responses") {
         const auth = new Headers(options.headers).get("authorization");
@@ -31,7 +33,7 @@ export function agentTest(
         if (auth !== "Bearer direct-test-key") {
           return Response.json({error: "sensitive data"}, {status: 401});
         }
-        await Bun.write("request.json", JSON.stringify(body));
+        await writeFile("request.json", JSON.stringify(body));
         return Response.json({
           status: "completed",
           output: [
@@ -43,7 +45,7 @@ export function agentTest(
       }
 
       if (String(url) !== "https://api.mistral.ai/v1/chat/completions") throw Error("Unexpected host");
-      await Bun.write("request.json", options.body);
+      await writeFile("request.json", options.body);
       return Response.json({
         id: "test", object: "chat.completion", model: "mistral-small", created: 1,
         choices: [{index: 0, message: {role: "assistant", content: "Hello back!"}, finish_reason: "stop"}],
@@ -57,14 +59,7 @@ export function agentTest(
 
         async function cli(...args: string[]) {
           const child = Bun.spawn(
-            [
-              process.execPath,
-              "--preload",
-              preload,
-              join(import.meta.dir, "../src/index.ts"),
-              ...args,
-              "--json",
-            ],
+            [...cliCommand(preload), ...args, "--json"],
             {
               cwd,
               stdout: "pipe",

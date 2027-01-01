@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from "node:timers/promises";
+import stringWidth from "string-width";
 import { agentSprite, agentWidth, harwestSprite } from "./sprite";
 
 export async function showAgentHeader(labels: string[]) {
@@ -5,7 +7,7 @@ export async function showAgentHeader(labels: string[]) {
   const columns = stdout.columns ?? 80;
   const color = supportsColor();
   const beside = labels.every(
-    (label) => Bun.stringWidth(label) + agentWidth + 4 < columns,
+    (label) => stringWidth(label) + agentWidth + 4 < columns,
   );
   console.log();
   if (columns > agentWidth + 2) {
@@ -13,12 +15,12 @@ export async function showAgentHeader(labels: string[]) {
     for (let frame = 0; frame <= (animate ? 8 : 0); frame++) {
       const lines = agentSprite(color, frame).split("\n");
       if (frame) {
-        await Bun.sleep(85);
+        await sleep(85);
         if (stdout.columns !== columns || stdout.rows < lines.length + 2) break;
       }
       const header = lines.map((line, i) => {
         const label = beside && labels[i - 3];
-        const gap = " ".repeat(agentWidth + 2 - Bun.stringWidth(line));
+        const gap = " ".repeat(agentWidth + 2 - stringWidth(line));
         return "  " + line + (label ? gap + label : "");
       });
       // Replace only the previous frame, before any prompt owns the cursor.

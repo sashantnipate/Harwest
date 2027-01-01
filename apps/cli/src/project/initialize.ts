@@ -1,21 +1,22 @@
 import { randomUUID } from "node:crypto";
-import { link, mkdir, unlink, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { link, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { parse } from "yaml";
 import { projectName } from "./paths";
 import { HarwestError, parseApiKeyEnv, selection } from "@harwest/core";
 
 const workspaceVersion = 1;
 
 export async function workspaceDefaults(root: string) {
-  const file = Bun.file(join(root, "harwest.yaml"));
-  const text = await file.text();
+  const text = await readFile(join(root, "harwest.yaml"), "utf8");
   if (!text.trim()) {
     throw new HarwestError("Empty harwest.yaml. Repair it before continuing.");
   }
 
   let config;
   try {
-    config = Bun.YAML.parse(text);
+    config = parse(text);
   } catch {
     throw new HarwestError("Invalid YAML in harwest.yaml.");
   }
@@ -23,8 +24,6 @@ export async function workspaceDefaults(root: string) {
   if (typeof config !== "object" || Array.isArray(config))
     throw new HarwestError("Expected a mapping in harwest.yaml.");
 
-  // Unversioned workspaces use the same fields. Normalize legacy combined
-  // model IDs in memory so loading a workspace preserves comments and edits.
   const fields = config as {
     version?: unknown;
     defaultProvider?: string;
@@ -63,7 +62,7 @@ export async function initializeProject(
   await mkdir(join(name, "agents"), { recursive: true });
   const config = join(name, "harwest.yaml");
 
-  if (await Bun.file(config).exists()) {
+  if (existsSync(config)) {
     await workspaceDefaults(name);
     return { config, created: false };
   }

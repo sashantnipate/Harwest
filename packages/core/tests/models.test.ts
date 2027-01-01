@@ -4,6 +4,14 @@ import { parseAgent, resolveAgent } from "../src";
 const agent = { name: "writer", instructions: "Write clearly." };
 const workspace = { provider: "openai", model: "workspace-model" };
 
+test("a parsed agent keeps the full model ID through resolution", () => {
+  const saved = parseAgent({ ...agent, model: "team/test-model" });
+  expect(resolveAgent({ ...saved }, workspace)).toMatchObject({
+    provider: "openai",
+    model: "team/test-model",
+  });
+});
+
 test("run flags override agent settings and workspace defaults", () => {
   const writer = { ...agent, model: "agent-model" };
   expect(resolveAgent(agent, workspace).model).toBe("workspace-model");
@@ -23,12 +31,13 @@ test("switching providers drops the previous model", () => {
   expect(result.model).toBeUndefined();
 });
 
-test("combined model IDs must agree with the provider", () => {
-  const saved = { ...agent, model: "openai/example" };
-  expect(parseAgent(saved).model).toBe("example");
-  expect(() => parseAgent({ ...saved, provider: "google" })).toThrow(
-    "disagree",
-  );
+test("a model never selects or overrides the provider", () => {
+  const model = "openai/example";
+  expect(parseAgent({ ...agent, model }).provider).toBeUndefined();
+  expect(resolveAgent(agent, "acme", { model })).toMatchObject({
+    provider: "acme",
+    model,
+  });
 });
 
 test("namespaced overrides stay on the compatible endpoint", () => {
@@ -38,11 +47,6 @@ test("namespaced overrides stay on the compatible endpoint", () => {
   expect(selected.model).toBe("org/chat");
 });
 
-test("legacy combined IDs retain their provider in a compatible workspace", () => {
-  const saved = resolveAgent(
-    { ...agent, model: "openai/chat" },
-    { provider: "acme" },
-  );
-  expect(saved.provider).toBe("openai");
-  expect(saved.model).toBe("chat");
+test("invalid model IDs still fail validation", () => {
+  expect(() => parseAgent({ ...agent, model: "bad id" })).toThrow("valid model ID");
 });
