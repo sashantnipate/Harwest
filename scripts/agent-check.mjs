@@ -131,7 +131,13 @@ for (const status of [401, 410, 429, 503]) {
   await assert.rejects(client.run(configured, "hi", track), error =>
     error.code === "REQUEST_FAILED" && error.status === status &&
     error.retryable === (status === 429 || status === 503) && error.provider === "sample" &&
-    (status !== 410 || (error.message.includes("Refresh models") && !error.message.includes("API_KEY"))) &&
+    (status !== 410 || (
+      error.message.includes("current models") &&
+      error.message.includes("agent or workspace model") &&
+      error.message.includes("run override") &&
+      error.message.includes("API base URL") &&
+      !/Refresh models|API_KEY/.test(error.message)
+    )) &&
     error.step === "generate" && error.runId === failures.at(-1).runId &&
     !error.message.includes("private error"));
 }
