@@ -22,6 +22,27 @@ function runWithInput(cwd: string, input: string, ...args: string[]) {
   };
 }
 
+test("verbose reports steps on stderr and preserves JSON output", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "harwest-verbose-"));
+  try {
+    expect(run(cwd, "init", ".", "--json").code).toBe(0);
+    expect(run(cwd, "create", "agent", "writer", "--json").code).toBe(0);
+    const args = ["run", "writer", "Hello"];
+    const normal = run(cwd, ...args, "--json", "--verbose");
+    expect(normal.code).toBe(1);
+    expect(JSON.parse(normal.err).error).toContain("defaultProvider");
+    const verbose = run(cwd, ...args, "--verbose");
+    expect(verbose.code).toBe(1);
+    expect(verbose.err).toContain("✗ Prepare agent");
+    expect(verbose.err.match(/Prepare agent/g)).toHaveLength(1);
+    expect(verbose.err).not.toContain("\x1b");
+    expect(verbose.err).not.toContain("Generate reply");
+    expect(verbose.err).toContain(JSON.parse(normal.err).error);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}, 30_000);
+
 test("the CLI reports the package version", () => {
   const result = run(import.meta.dir, "--version");
   expect(result.code).toBe(0);

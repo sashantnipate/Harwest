@@ -1,5 +1,5 @@
 import { HarwestError } from "../errors";
-import type { Agent } from "./agent";
+import type { Agent } from "./agent.js";
 
 export type Provider = string;
 export type Selection = Pick<Agent, "provider" | "model">;

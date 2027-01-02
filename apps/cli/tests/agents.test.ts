@@ -3,6 +3,21 @@ import { writeFile } from "node:fs/promises";
 import { agentTest } from "./agent-fixture";
 import { join } from "node:path";
 
+agentTest("verbose terminal shows a single themed row per step", async ({ cli, terminal }) => {
+  await cli("init", ".", "--provider", "openai", "--model", "example");
+  await cli("create", "agent", "writer");
+  const { out, err } = await terminal("run", "writer", "Hello", "--verbose");
+  expect(err).toBe("");
+  expect(out).toContain("38;2;255;196;36m◆ writer");
+  expect(out).toContain("38;2;99;226;172m✓");
+  const lines = Bun.stripANSI(out);
+  for (const name of ["Prepare agent", "Configure provider", "Generate reply"]) {
+    expect(lines.split(name)).toHaveLength(2);
+  }
+  expect(lines).toContain("└─ Reply  example");
+  expect(lines.trimEnd()).toEndWith("Hello back!");
+});
+
 agentTest(".env fills only missing credentials", async ({ cli, cwd }) => {
   expect((await cli("init", "demo")).created).toBe(true);
   const path = join(cwd, "demo", "agents", "writer.yaml");

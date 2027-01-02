@@ -2,11 +2,8 @@ import { test, expect, beforeEach, afterEach } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  initializeProject,
-  workspaceDefaults,
-} from "../src/project/initialize";
-import { loadAgent } from "../src/project/scaffold";
+import { initializeProject } from "../src/project/initialize";
+import { loadAgent, workspaceDefaults } from "@harwest/core";
 
 let root: string;
 const original = process.cwd();

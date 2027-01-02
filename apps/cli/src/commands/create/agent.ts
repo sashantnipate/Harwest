@@ -1,5 +1,4 @@
-import { HarwestError, parseAgent, resolveAgent, selection } from "@harwest/core";
-import { workspaceDefaults } from "../../project/initialize";
+import { HarwestError, parseAgent, resolveAgent, selection, workspaceDefaults } from "@harwest/core";
 import { createAgentFile, workspace } from "../../project/scaffold";
 import { dim, gold, logger, projectFlag } from "../../ui/logger";
 import { showAgentHeader } from "../../ui/mascot";

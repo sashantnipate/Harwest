@@ -4,6 +4,12 @@ import { parseAgent, resolveAgent } from "../src";
 const agent = { name: "writer", instructions: "Write clearly." };
 const workspace = { provider: "openai", model: "workspace-model" };
 
+test("only previously validated agents can skip parsing", () => {
+  const parsed = parseAgent(agent);
+  expect(parseAgent(parsed)).toBe(parsed);
+  expect(() => parseAgent(Object.freeze({ ...parsed, instructions: "" }))).toThrow("Instructions");
+});
+
 test("a parsed agent keeps the full model ID through resolution", () => {
   const saved = parseAgent({ ...agent, model: "team/test-model" });
   expect(resolveAgent({ ...saved }, workspace)).toMatchObject({

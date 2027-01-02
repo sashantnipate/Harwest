@@ -13,7 +13,6 @@
   },
   "dependencies": {
     "@harwest/core": "workspace:*",
-    "string-width": "8",
-    "yaml": "2"
+    "string-width": "8"
   }
 }
