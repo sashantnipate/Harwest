@@ -100,6 +100,8 @@ The adapter receives `started`, then `step` updates for preparation, provider
 setup and generation. Events omit the prompt, reply and stack traces.
 Read the answer from the return value of `run()`. A
 `failed` or `cancelled` event includes an error code and the call rejects.
+Inline agent validation can emit `failed` without a preceding `started`.
+Initialize run state on the first event you receive for each `runId`.
 A workspace loading error can occur before the first step.
 
 Harwest waits up to `adapterTimeoutMs` (default 1000) per asynchronous update.

@@ -76,11 +76,37 @@ test("cancelling a stalled progress write releases the run immediately", async (
   expect(events).toEqual(["started", "cancelled"]);
 }, 500);
 
+test("a cancelled run returns before its terminal write times out and releases it", async () => {
+  const timeout = Promise.withResolvers<string>();
+  let released = false;
+  const client = createHarwest({
+    adapterTimeoutMs: 25,
+    adapter(event, signal) {
+      if (event.type !== "cancelled") return;
+      return new Promise<void>(resolve => {
+        signal.addEventListener("abort", () => {
+          released = true;
+          resolve();
+        }, { once: true });
+      });
+    },
+    onAdapterError(reason, event) {
+      if (event.type === "cancelled") timeout.resolve(reason);
+    },
+  });
+  await expect(client.run(agent, "hi", { signal: AbortSignal.abort() }))
+    .rejects.toMatchObject({ code: "CANCELLED" });
+  expect(released).toBe(false);
+  expect(await timeout.promise).toBe("timeout");
+  expect(released).toBe(true);
+}, 1000);
+
 test("malformed JavaScript inputs produce safe errors and failure events", async () => {
   const events: RunEvent[] = [];
   const client = createHarwest({ adapter(event) { events.push(event); } });
   // @ts-expect-error JavaScript callers can pass a null agent.
   await expect(client.run(null, "hi")).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  expect(events.map(event => event.type)).toEqual(["failed"]);
   // @ts-expect-error JavaScript callers can pass a null prompt.
   await expect(client.run(agent, null)).rejects.toMatchObject({ code: "INVALID_INPUT" });
   expect(events.filter(event => event.type === "failed")).toHaveLength(2);

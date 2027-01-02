@@ -49,7 +49,7 @@ export interface RunOptions {
   override?: Selection;
   signal?: AbortSignal;
   timeoutMs?: number;
-  /** Internal progress hook shared by the CLI and SDK. */
+  /** Direct callers must settle this hook promptly. The provider timeout only covers generation. */
   onStep?: (step: AgentStep) => void | Promise<void>;
 }
 

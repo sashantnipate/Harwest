@@ -30,7 +30,7 @@ export function reporter(
   signal?: AbortSignal,
 ) {
   let sequence = 0;
-  return async (progress: Progress) => {
+  async function deliver(progress: Progress) {
     if (!adapter) return;
     const event = { ...progress, runId, agent, sequence: ++sequence, timestamp: Date.now() };
 
@@ -45,16 +45,11 @@ export function reporter(
       const delivery = new AbortController();
       const write = adapter(event, delivery.signal);
       if (!write) return;
-      if (signal?.aborted) {
-        // Attempt terminal notifications even when the caller stopped waiting.
-        void Promise.resolve(write).catch(() => report("rejected"));
-        return;
-      }
 
       const limit = Promise.withResolvers<DeliveryFailure>();
       const cancel = () => limit.resolve("cancelled");
       const timer = setTimeout(() => limit.resolve("timeout"), adapterTimeoutMs);
-      signal?.addEventListener("abort", cancel, { once: true });
+      if (!signal?.aborted) signal?.addEventListener("abort", cancel, { once: true });
       try {
         const reason = await Promise.race([Promise.resolve(write).then(() => undefined), limit.promise]);
         if (reason) {
@@ -68,5 +63,11 @@ export function reporter(
     } catch {
       report("rejected");
     }
+  }
+
+  return async (progress: Progress) => {
+    // After cancellation, delivery keeps its own deadline while the caller returns.
+    const pending = deliver(progress);
+    if (!signal?.aborted) await pending;
   };
 }
