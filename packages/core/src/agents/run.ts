@@ -20,6 +20,9 @@ function requestFailure(
   let hint = `Check ${variable}, access to ${model} and your connection.`;
 
   if (status === 401) hint = `Check ${variable}.`;
+  if (status === 410)
+    hint = "Check your provider's current models and update the agent or workspace model, " +
+      "or the run override. For OpenAI-compatible providers, also check the API base URL.";
   if (status === 429) hint = "Check quota and rate limits.";
   if (error instanceof Error && error.name === "TimeoutError") {
     hint = "The request timed out.";

@@ -126,11 +126,18 @@ for (const id of ids) {
 
 const failures = [];
 const track = { adapter(event) { failures.push(event); } };
-for (const status of [401, 429, 503]) {
+for (const status of [401, 410, 429, 503]) {
   globalThis.fetch = async () => Response.json({ error: { message: "private error" } }, { status });
   await assert.rejects(client.run(configured, "hi", track), error =>
     error.code === "REQUEST_FAILED" && error.status === status &&
-    error.retryable === (status !== 401) && error.provider === "sample" &&
+    error.retryable === (status === 429 || status === 503) && error.provider === "sample" &&
+    (status !== 410 || (
+      error.message.includes("current models") &&
+      error.message.includes("agent or workspace model") &&
+      error.message.includes("run override") &&
+      error.message.includes("API base URL") &&
+      !/Refresh models|API_KEY/.test(error.message)
+    )) &&
     error.step === "generate" && error.runId === failures.at(-1).runId &&
     !error.message.includes("private error"));
 }
