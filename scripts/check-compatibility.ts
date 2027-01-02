@@ -42,9 +42,29 @@ async function checkRuntimes(project: string) {
   const installed = join(project, "node_modules", "harwest");
   const manifest = await Bun.file(join(installed, "package.json")).json();
   const entry = join(installed, manifest.bin.harwest);
+  const probe = join(project, "agent-check.mjs");
+  await copyFile("scripts/agent-check.mjs", probe);
+
+  await writeFile(join(project, "consumer.mts"), `
+    import { createHarwest, type RunOptions } from "harwest";
+    const options: RunOptions = {
+      adapter(event) {
+        if (event.type === "step") console.log(event.step.id);
+        const id: string = event.runId;
+        // @ts-expect-error Progress events never expose model output.
+        if (event.type === "completed") console.log(event.result);
+      },
+    };
+    const client = createHarwest({ workspace: "." });
+    const text: string = (await client.run("writer", "hi", options)).text;
+    // @ts-expect-error Agent instructions are required.
+    client.run({ name: "writer" }, "hi");
+  `);
+  await $`tsc --ignoreConfig --strict --noEmit --module nodenext --target es2022 ${join(project, "consumer.mts")}`;
 
   for (const runtime of ["node", "bun"]) {
     console.log(`Testing installed Harwest ${version} with ${runtime}`);
+    await $`${runtime} ${probe}`.cwd(project);
     await $`bun test apps/cli/tests/cli.test.ts apps/cli/tests/agents.test.ts`.env({
       ...process.env,
       HARWEST_TEST_CLI: entry,

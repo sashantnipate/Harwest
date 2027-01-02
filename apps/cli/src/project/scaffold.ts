@@ -1,15 +1,14 @@
-import { workspaceDefaults } from "./initialize";
 import {
+  workspaceDefaults,
   HarwestError,
   resolveAgent,
-  parseAgent,
+  loadAgent,
   validateName,
   type Agent,
 } from "@harwest/core";
 import { existsSync } from "node:fs";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parse } from "yaml";
 import { defaultProject, projectName } from "./paths";
 
 export function workspace(project?: string) {
@@ -42,32 +41,6 @@ export async function createAgentFile(agent: Agent, root: string) {
     throw error;
   }
   return path;
-}
-
-export async function loadAgent(root: string, name: string) {
-  validateName(name);
-  const path = join(root, "agents", name + ".yaml");
-  const text = await readFile(path, "utf8").catch((error) => {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    throw new HarwestError(`No agent at ${path}. Run harwest list agents.`);
-  });
-
-  let value: unknown;
-  try {
-    value = parse(text);
-  } catch {
-    throw new HarwestError(`Invalid YAML in ${path}.`);
-  }
-
-  try {
-    const agent = parseAgent(value);
-    if (agent.name !== name)
-      throw new HarwestError("Agent name must match the filename.");
-    return agent;
-  } catch (error) {
-    if (!(error instanceof HarwestError)) throw error;
-    throw new HarwestError(`${path}: ${error.message}`);
-  }
 }
 
 export async function listAgents(root: string) {

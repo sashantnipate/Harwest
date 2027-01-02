@@ -1,11 +1,14 @@
 import { HarwestError } from "../errors";
+import type { LanguageModel } from "ai";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogle } from "@ai-sdk/google";
 import { createMistral } from "@ai-sdk/mistral";
 import { createOpenAI } from "@ai-sdk/openai";
 
 // Compatible APIs use Chat Completions, while native OpenAI uses Responses.
-function createCompatible(options: { apiKey: string; baseURL: string }) {
+function createCompatible(options: { apiKey: string; baseURL: string }): {
+  languageModel(id: string): LanguageModel;
+} {
   const client = createOpenAI({
     ...options,
     fetch: Object.assign(
@@ -87,7 +90,7 @@ function customProvider(id: string) {
     url.hash
   ) {
     throw new HarwestError(
-      `Set ${variable} to a trusted HTTPS API base URL and ${key} in .env.`,
+      `Set ${variable} to a trusted HTTPS API base URL and ${key} in the environment.`,
     );
   }
 

@@ -1,0 +1,10 @@
+{
+  "name": "harwest-quickstart",
+  "private": true,
+  "scripts": {
+    "start": "node demo.mjs"
+  },
+  "dependencies": {
+    "harwest": "file:../../dist/harwest-0.1.0.tgz"
+  }
+}

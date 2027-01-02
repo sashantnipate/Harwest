@@ -1,7 +1,7 @@
 # @harwest/core
 
 Harwest uses the AI SDK to send prompts directly to the selected provider.
-The CLI reads workspace files. Core manages its own model cache. The package owns provider
+Core reads workspace files for the CLI and SDK. The CLI handles scaffolding. Core manages its own model cache. The package owns provider
 credentials, model selection and execution.
 
 ## Finding your way around
@@ -9,6 +9,8 @@ credentials, model selection and execution.
 | File | Responsibility |
 | --- | --- |
 | `errors.ts` | Defines errors suitable for CLI output. |
+| `sdk.ts` | Shared CLI and backend entry point, workspace execution and progress events. |
+| `workspace/load.ts` | Reads and validates workspace defaults and agent YAML. |
 | `index.ts` | Exports the functions used by the CLI. |
 | `agents/agent.ts` | Validates agent names and instructions. |
 | `agents/models.ts` | Validates provider names and literal model IDs. |

@@ -8,6 +8,7 @@ import { cliCommand } from "./cli-command";
 interface TestWorkspace {
   cwd: string;
   cli: (...args: string[]) => Promise<Record<string, any>>;
+  terminal: (...args: string[]) => Promise<{ out: string; err: string }>;
   setKey: (key: string) => void;
 }
 
@@ -26,6 +27,10 @@ export function agentTest(
           preload,
           `
     import { writeFile } from "node:fs/promises";
+    if (process.env.HARWEST_TEST_TTY === "1") {
+      Object.defineProperty(process.stdout, "isTTY", { value: true });
+      Object.defineProperty(process.stdout, "columns", { value: 80 });
+    }
     globalThis.fetch = async (url, options) => {
       if (String(url) === "https://api.openai.com/v1/responses") {
         const auth = new Headers(options.headers).get("authorization");
@@ -57,9 +62,9 @@ export function agentTest(
 
         let openaiKey = "direct-test-key";
 
-        async function cli(...args: string[]) {
+        async function launch(args: string[], terminal = false) {
           const child = Bun.spawn(
-            [...cliCommand(preload), ...args, "--json"],
+            [...cliCommand(preload), ...args],
             {
               cwd,
               stdout: "pipe",
@@ -68,6 +73,8 @@ export function agentTest(
               timeout: 15_000,
               env: {
                 ...process.env,
+                HARWEST_TEST_TTY: terminal ? "1" : "0",
+                ...(terminal && { CI: "", NO_COLOR: "", TERM: "xterm", NO_MOTION: "1" }),
                 ANTHROPIC_API_KEY: "",
                 MISTRAL_API_KEY: "test-only",
                 OPENAI_API_KEY: openaiKey,
@@ -81,6 +88,11 @@ export function agentTest(
             child.stdout.text(),
             child.stderr.text(),
           ]);
+          return { code, out, err };
+        }
+
+        async function cli(...args: string[]) {
+          const { code, out, err } = await launch([...args, "--json"]);
           if (code) {
             expect(out).toBe("");
             return JSON.parse(err);
@@ -91,6 +103,11 @@ export function agentTest(
         await run({
           cli,
           cwd,
+          async terminal(...args) {
+            const result = await launch(args, true);
+            expect(result.code).toBe(0);
+            return result;
+          },
           setKey: (key) => {
             openaiKey = key;
           },

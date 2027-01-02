@@ -1,56 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { link, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { link, mkdir, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parse } from "yaml";
 import { projectName } from "./paths";
-import { HarwestError, parseApiKeyEnv, selection } from "@harwest/core";
-
-const workspaceVersion = 1;
-
-export async function workspaceDefaults(root: string) {
-  const text = await readFile(join(root, "harwest.yaml"), "utf8");
-  if (!text.trim()) {
-    throw new HarwestError("Empty harwest.yaml. Repair it before continuing.");
-  }
-
-  let config;
-  try {
-    config = parse(text);
-  } catch {
-    throw new HarwestError("Invalid YAML in harwest.yaml.");
-  }
-  if (config == null) return {};
-  if (typeof config !== "object" || Array.isArray(config))
-    throw new HarwestError("Expected a mapping in harwest.yaml.");
-
-  const fields = config as {
-    version?: unknown;
-    defaultProvider?: string;
-    defaultModel?: string;
-    apiKeyEnv?: unknown;
-  };
-  if (fields.version !== undefined && fields.version !== workspaceVersion) {
-    throw new HarwestError(
-      "Unsupported harwest.yaml version. Expected version 1.",
-    );
-  }
-
-  const defaults = validateDefaults(fields.defaultProvider, fields.defaultModel);
-  const mapping = fields.apiKeyEnv;
-  if (mapping === undefined) return defaults;
-  return { ...defaults, apiKeyEnv: parseApiKeyEnv(mapping) };
-}
-
-function validateDefaults(provider?: string, model?: string) {
-  const defaults = selection(provider, model);
-  if (defaults.model && !defaults.provider) {
-    throw new HarwestError(
-      "Set defaultProvider in harwest.yaml or use --provider with --model.",
-    );
-  }
-  return defaults;
-}
+import { validateDefaults, workspaceDefaults, workspaceVersion } from "@harwest/core";
 
 export async function initializeProject(
   input?: string,

@@ -13,13 +13,14 @@ const options = {
   provider: textOption(modelCommands, "name", "Select a provider"),
   model: textOption(modelCommands, "id", "Override the model"),
   instructions: textOption(["create"], "text", "Set agent instructions"),
+  verbose: { type: "boolean", commands: ["run"], description: "Show agent steps and timings" },
   json: { type: "boolean", commands: ["init", ...workspaceCommands], description: "Output JSON" },
   help: { type: "boolean", short: "h", commands: null, description: "Show help" },
 } as const;
 
 function supported(command?: string) {
   return Object.entries(options).filter(
-    ([, option]) => !command || !option.commands || option.commands.includes(command),
+    ([, option]) => !command || !option.commands || option.commands.some(name => name === command),
   );
 }
 
