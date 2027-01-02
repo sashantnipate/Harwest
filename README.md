@@ -20,20 +20,6 @@ To create your own workspace, run `bun run harwest init`. The default folder is 
 
 The [core package](./packages/core/README.md) validates agents, resolves models and runs prompts.
 
-## Try the offline demo
-
-Run these commands from the repository root. The [demo](examples/quickstart/demo.mjs)
-uses the packaged SDK and simulates provider responses without an API key.
-
-```sh
-bun run pack:cli
-npm install --prefix examples/quickstart --offline --ignore-scripts --no-package-lock --no-audit --no-fund
-node examples/quickstart/demo.mjs
-```
-
-Append `short` for a truncated reply, `slow` for a delayed progress update,
-or `busy` for an HTTP 429 error. The error example exits with code 1.
-
 ## Run an agent in your backend
 
 Install the [local archive](#try-the-npm-package-locally) in your server project.

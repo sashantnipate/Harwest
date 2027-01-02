@@ -20,6 +20,8 @@ function requestFailure(
   let hint = `Check ${variable}, access to ${model} and your connection.`;
 
   if (status === 401) hint = `Check ${variable}.`;
+  if (status === 410)
+    hint = `The endpoint for ${model} is no longer available. Refresh models and choose another model.`;
   if (status === 429) hint = "Check quota and rate limits.";
   if (error instanceof Error && error.name === "TimeoutError") {
     hint = "The request timed out.";

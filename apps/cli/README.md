@@ -17,6 +17,21 @@ The picker caches successful lookups for 24 hours in `~/.harwest/cache/models`.
 Choose **Refresh models** to fetch the public catalog again. If the lookup fails,
 the picker shows the reason and can use its last successful list.
 
+### If a model returns HTTP 404 or 410
+
+Catalog suggestions can be outdated. Check the exact model ID in your provider's
+API example. OpenAI may use `gpt-4o` where the catalog shows `openai/gpt-4o`.
+Other providers may require the full ID, including a prefix such as `nvidia/`.
+Harwest sends manually entered IDs unchanged.
+
+- **404** — Check the model ID and the API base URL for your provider.
+- **410** — The endpoint may have been retired. Choose **Refresh models** and
+  check which replacements your provider offers.
+
+Choose **Enter custom model ID** during setup. For an existing project, update
+`defaultModel` in `harwest.yaml`. If the agent sets its own `model` in
+`agents/<name>.yaml`, update that value instead. It overrides the workspace default.
+
 ## Connect a model
 
 See [the example environment file](../../.env.example) for supported variables. Set the selected provider's key in your shell or the .env file where you launch Bun. Keep credentials out of YAML. Harwest uses the official AI SDK providers internally and sends requests directly to each provider. Provider charges may apply.
